@@ -45,9 +45,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.0, )",
-        "resolved": "4.0.0",
-        "contentHash": "kzLFyBYUnoidpGOXvpNOfIo8C92gVgVR6X8ncHwhcrDYugiOut5rrhDkr0L3cWHd7J2pKXf6LgaeXoBBDlx1ag==",
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ==",
         "dependencies": {
           "Microsoft.TestPlatform.ObjectModel": "17.13.0"
         }
@@ -229,7 +229,7 @@
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
           "ExcelDna.IntelliSense": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "MathNet.Numerics": "[5.0.0, )"
         }
       },
@@ -238,7 +238,7 @@
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
           "ExcelDna.IntelliSense": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "System.Data.SQLite.Core": "[1.0.119, )",
           "System.Text.Json": "[8.0.5, )"
         }
@@ -292,9 +292,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.0, )",
-        "resolved": "4.0.0",
-        "contentHash": "kzLFyBYUnoidpGOXvpNOfIo8C92gVgVR6X8ncHwhcrDYugiOut5rrhDkr0L3cWHd7J2pKXf6LgaeXoBBDlx1ag=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "ExcelDna.Integration": {
         "type": "Transitive",
@@ -420,7 +420,7 @@
         "type": "Project",
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "MathNet.Numerics": "[5.0.0, )"
         }
       },
@@ -428,7 +428,7 @@
         "type": "Project",
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "Microsoft.Data.Sqlite": "[8.0.30, )"
         }
       },
