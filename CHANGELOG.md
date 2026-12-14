@@ -6,6 +6,14 @@
 
 > 版本一致性：每个 `v*` git tag 必须在本文档有对应条目（`verify-docs.ps1` 强制检查，见规则 [documentation.md](docs/governance/documentation.md)）。
 
+## [2.5.3](https://github.com/zgrwo/ExcelFormulaLabs/compare/v2.5.2...v2.5.3) (2026-12-14)
+
+
+### 修复
+
+* **ci:** 修复远端验证并按建议补齐属性与模糊测试 ([d533436](https://github.com/zgrwo/ExcelFormulaLabs/commit/d53343675f05e0f81d22a18a7bdf3b24b7bfdd08))
+* 落地审查修复并强化验证与发布门禁 ([c19471d](https://github.com/zgrwo/ExcelFormulaLabs/commit/c19471de9da57140bd6e1f93b3d7eaec4e4bdaa5))
+
 ## [2.5.2](https://github.com/zgrwo/ExcelFormulaLabs/compare/v2.5.1...v2.5.2) (2026-10-10)
 
 
