@@ -22,8 +22,9 @@ description: 项目经验库 — 从 v2.0.0 至今全部 commit/审查/CI 事故
 ### D2 CI Python 版本兼容边界
 - **现象**：dependabot 自动开 numpy 2.5.2 / scipy 1.18.1 PR，CI 失败。
 - **根因**：numpy≥2.5 / scipy≥1.18 要求 Python≥3.12，CI 用 3.11。
-- **铁律**：CI Python 版本是硬约束，必须在 requirements.txt 写**上限**（`numpy>=1.26,<2.5` / `scipy>=1.11,<1.18`）；dependabot 识别上限后不再开超限 PR（PR 标题自动变为 `>=1.9.0,<2` 形式）。
+- **铁律**：CI Python 版本是硬约束；依赖下限/上限必须 `pip index versions` + `pip install --dry-run` 实测，dependabot 的 minor/major PR 必须结合 CI Python 解析结果审核。
 - **证据**：`fix(deps): Python 依赖上限约束`；PR #20-22。
+- **2026-12-15 解决**：CI Python 升至 3.12，`pyDOE2` 换为 `pyDOE3`（3.12 可导入），numpy 2.5 的 `eigvals` 改 `eigvalsh`，DOE 设计改两侧行排序后对照（pyDOE3 行序不同但无序集合等价）；移除 numpy/scipy 的 dependabot ignore。验证：3.12 venv + numpy 2.5.5/scipy 1.17.1/sklearn 1.10.0/pyDOE3 1.6.2 下 `verify-manual.py` 全绿。
 
 ### D3 ExcelDna 升级铁律
 - **1.8→1.9**：含 CVE-2024-43485 修复，升级必须做 net48 兼容回归。

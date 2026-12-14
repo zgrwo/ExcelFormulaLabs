@@ -305,7 +305,7 @@
         "type": "Project",
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "MathNet.Numerics": "[5.0.0, )"
         }
       },
@@ -313,7 +313,7 @@
         "type": "Project",
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.3.1, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
           "Microsoft.Data.Sqlite": "[8.0.30, )"
         }
       },

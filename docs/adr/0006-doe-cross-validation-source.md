@@ -44,3 +44,4 @@
 - **2026-08-26**: P2（`taguchi`）接入，验证策略修正为「正交性数学性质验证」：Taguchi 正交表不依赖 Minitab 表硬编码（其精确列序无法独立核实），改用单元测试中的独立正交性检查器验证（每列平衡 + 两两正交 + 运行数）。pyDOE2 `pbdesign` 因列序等价形式多、无法逐列对齐，不用于 L12 的逐行交叉验证。
 - **2026-08-26**: P3（`fractional`）、P4（`rsm` CCD）、`bb`（Box-Behnken）接入，均用 pyDOE2 逐行交叉验证：`fracfact`、`ccdesign(alpha='rotatable')`、`bbdesign`。这些设计的列序/结构由 pyDOE2 独立实现直接对齐，无需 golden reference。
 - **2026-08-26**: DOE 分析（`ANALYZE`/`ANOVA`/`PARETO`）接入。它们是数值类 UDF（复用 `RegressionCore.FitOLS`），验证回归 scipy 范式：单元测试用 scipy 独立计算的精确期望值（系数/t/p/SS）硬编码。多因素 ANOVA 复用 `FitOLS` 的 t/p（恒等式 F=t²、SS=MSE×t²，经 scipy 验证 F(1,df) 上尾 p == t 双侧 p）。
+- **2026-12-15**: Python 3.12 升级后 `pyDOE2` 不可用（`imp` 移除），替换为 `pyDOE3`。pyDOE3 对部分设计重排行顺序，故 DOE 对照改为对 Python/C# 两侧行排序后比较（设计矩阵的无序行集合）；`fullfact`/`fracfact`/`ccdesign`/`bbdesign` 数值集合一致。同时 numpy 2.5 的 `eigvals` 改 `eigvalsh`。

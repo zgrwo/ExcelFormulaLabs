@@ -218,7 +218,7 @@ namespace ExcelFormulaLabs.Analytics.Tests
         [Fact]
         public void FitModel_NotEnoughRows_throws()
         {
-            var X = Enumerable.Range(1, 5).Select(i => new[] { (double)i, (double)(i * i) }).ToArray();
+            var X = Enumerable.Range(1, 5).Select(i => new[] { (double)i, (double)i * i }).ToArray();
             var y = X.Select(r => r[0] + r[1]).ToArray();
             var act = () => SolveCore.FitModel(X, y, "poly"); // 5 terms need ≥6 rows
             act.Should().Throw<ArgumentException>().WithMessage("*Not enough history rows*");

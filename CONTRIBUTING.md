@@ -8,7 +8,7 @@
 
 - Windows 10/11
 - [.NET SDK 8.0](https://dotnet.microsoft.com/download/dotnet/8.0)（含 net48 目标支持）
-- Python 3.11+（交叉验证用）：`pip install -r requirements.txt`（numpy / scipy / scikit-learn / pyDOE2，版本由 dependabot 维护）
+- Python 3.12+（交叉验证用）：`pip install -r requirements.txt`（numpy / scipy / scikit-learn / pyDOE3，版本由 dependabot 维护）
 - Git
 
 ### 构建与测试

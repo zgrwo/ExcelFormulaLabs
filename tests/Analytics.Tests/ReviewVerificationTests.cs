@@ -83,7 +83,7 @@ namespace ExcelFormulaLabs.Analytics.Tests
         public void A3_Ridge_df_mustMatchOLSResidualDf()
         {
             var X = new double[5, 2];
-            for (int i = 0; i < 5; i++) { X[i, 0] = i + 1; X[i, 1] = (i + 1) * (i + 1) * 0.1; }
+            for (int i = 0; i < 5; i++) { X[i, 0] = i + 1; X[i, 1] = (double)(i + 1) * (i + 1) * 0.1; }
             var y = new[] { 1.0, 2.1, 2.9, 4.2, 5.1 };
             long olsDf = (long)RegressionCore.FitOLS(X, y)["df"];
             long ridgeDf = (long)RegressionCore.FitRidge(X, y, 0.1)["df"];

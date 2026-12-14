@@ -2,7 +2,7 @@
 
 > 本文档是**一份可直接投喂给任意 AI 审查代理的 Prompt 模板**，用于对本项目的任何变更（PR / 提交 / 发版前全量）做一次"先想后写、实证优先、杜绝假阳性"的深度审查。
 > 配套治理规则见 [documentation.md](documentation.md)；审查产出报告按 `logs/reports/`（复审）、`logs/release/`（发布审计）、`logs/probes/`（探针/证据）归档，**不入库**。
-> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新，2026-12-14 对照 v2.5.2 复核（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率阈值 92/86/86 / verify-manual **537** 项检查·真 C# 对照 **222/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
+> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新，2026-12-15 对照 v2.5.2 复核（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率阈值 92/86/86 / verify-manual **538** 项检查·真 C# 对照 **223/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
 
 ---
 
@@ -175,7 +175,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | [benchmarks.yml](../../.github/workflows/benchmarks.yml) | push main（`src/**` / `benchmarks/**` / `.sln` / 本 workflow）、每周定时、dispatch | BenchmarkDotNet 趋势与回归告警（阈值 >150% 只告警不阻断，`fail-on-alert=false`）；性能敏感变更必须查看结果，不得把“非阻断”当作“无回归” |
 | PR 流程 | PR 打开 | 核对 [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) 勾选清单是否与真实验证一致（重点：声称跑过的命令要有日志佐证） |
 | Bug 上报 | Issue | [bug_report.yml](../../.github/ISSUE_TEMPLATE/bug_report.yml) 要求：版本/环境/复现步骤/期望/实际。审查"复现步骤是否真能复现" |
-| dependabot | deps PR | **版本上限**是硬约束：CI Python 3.11 → `requirements.txt` 上限为 numpy `<2.5`、scipy `<1.18`（numpy 2.5+/scipy 1.18+ 要求 Python ≥3.12，且 `numpy`/`scipy` 的 minor/major 已在 `.github/dependabot.yml` ignore），另有 scikit-learn `<2`、pyDOE2 `<2`；越过上限的 PR 不得直接合入。`System.Text.Json` 硬钉 8.0.5，`Microsoft.Data.Sqlite` ignore 覆盖 major/minor/patch 全档（SQLitePCLRaw bundle 版本耦合，R20）。依赖变更必须核对 requirements.txt 上限、双 TFM 可解析、NuGet 依赖同步 `packages.lock.json`、`pip install --dry-run` 与 `dotnet restore --locked-mode` |
+| dependabot | deps PR | **版本边界**是硬约束：CI Python 3.12 → `requirements.txt` 为 numpy `>=2.5.5,<2.6`、scipy `>=1.17,<1.18`、scikit-learn `>=1.10,<2`、pyDOE3 `>=1.6.2,<2`；numpy/scipy 的 Python 3.11 ignore 已随升级移除，仍需按 CI 解析结果审核新 PR。`System.Text.Json` 硬钉 8.0.5，`Microsoft.Data.Sqlite` ignore 覆盖 major/minor/patch 全档（SQLitePCLRaw bundle 版本耦合，R20）。依赖变更必须核对 requirements.txt 边界、双 TFM 可解析、NuGet 依赖同步 `packages.lock.json`、`pip install --dry-run` 与 `dotnet restore --locked-mode` |
 
 审查前先确认本地 HEAD 与 `origin/main` 同步（见 4.1/4.2），并核对远端开放 PR（尤其 dependabot 版本上限）是否与本次审查相关。
 

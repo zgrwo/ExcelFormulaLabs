@@ -20,10 +20,10 @@ from scipy import linalg as la
 from sklearn.linear_model import LinearRegression as LR, Ridge as RidgeLR
 from sklearn.preprocessing import PolynomialFeatures
 try:
-    from pyDOE2 import fullfact, fracfact, ccdesign, bbdesign
-    HAS_PYDOE2 = True
+    from pyDOE3 import fullfact, fracfact, ccdesign, bbdesign
+    HAS_PYDOE3 = True
 except ImportError:
-    HAS_PYDOE2 = False
+    HAS_PYDOE3 = False
 
 if sys.platform == 'win32':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
@@ -187,8 +187,11 @@ def unwrap(v):
         return [unwrap(x) for x in v]
     return v
 
-def cross_check(name, python_computed, tol=None):
-    """Compare Python computation against C# CrossValRunner reference. Hard fail on mismatch."""
+def cross_check(name, python_computed, tol=None, normalize=None):
+    """Compare Python computation against C# CrossValRunner reference. Hard fail on mismatch.
+
+    normalize：可选的对称归一化（如 DOE 设计的行顺序无关比较）。对 Python 与 C# 两侧
+    应用同一个归一化，不改变容差/特殊值语义。"""
     global PASS, FAIL, SKIP, CROSS_PASS
     REFERENCED.add(name)
     CROSS_REFERENCED.add(name)
@@ -203,6 +206,9 @@ def cross_check(name, python_computed, tol=None):
         _count_csharp_error(name); print(f"  [cross] FAIL {name}: C# error — {ref.get('error', 'unknown')}")
         return
     cs_val = unwrap(ref["result"]) if isinstance(ref["result"], (dict, list)) else ref["result"]
+    if normalize is not None:
+        python_computed = normalize(python_computed)
+        cs_val = normalize(cs_val)
     # N01 (review-2026-09-05)：tolerance 语义改为「调用方显式 tol 为断言级声明基准（收紧），
     # manifest per-test tolerance 仅在调用方未声明时兜底」。旧实现 max(tol, manifest) 会用
     # 用例级预算覆盖断言级声明——REGRESS.ANOVA1 的 p_value 声明 1e-6 被 manifest 为 f_stat
@@ -441,7 +447,7 @@ cross_check("LINALG.TRANSPOSE", np.array([[1,2],[3,4]]).T)
 cross_check("LINALG.TRACE", np.trace(A))
 cross_check("LINALG.RANK", np.linalg.matrix_rank(A))
 cross_check("LINALG.COND", np.linalg.cond(A,2), tol=1e-3)
-cross_check("LINALG.EIGEN", sorted(np.linalg.eigvals([[2,1],[1,2]])))
+cross_check("LINALG.EIGEN", sorted(np.linalg.eigvalsh([[2,1],[1,2]])))
 # SVD
 U_svd,S_svd,Vt_svd=np.linalg.svd(np.array([[1,4],[2,5],[3,6]],dtype=float))
 for _i in range(2):
@@ -980,6 +986,7 @@ cross_check("ARR.RANGE", [1.0, 2.0, 3.0, 4.0, 5.0])
 cross_check("ARR.FILL", ["x", "x", "x"])
 cross_check("ARR.SORT", sorted([3,1,2]))
 cross_check("ARR.UNIQUE", list(dict.fromkeys([1,2,1,3,2])))
+cross_check("ARR.TOSET", list(dict.fromkeys([1,2,2,3,3])))
 cross_check("ARR.INDEXOF", [1,2,3].index(2))
 cross_check("ARR.CONTAINS", 3 in [1,2,3])
 cross_check("ARR.REVERSE", [1,2,3][::-1])
@@ -1435,7 +1442,17 @@ cross_vs_csharp("RANGE.SELROWS", [_r5[0], _r5[2]], "RANGE.SELROWS")
 # DOE (4 UDFs)
 # ========================================================================
 section("DOE — Design of Experiments", 4)  # 覆盖 PLAN+ANALYZE/ANOVA/PARETO 共 4 UDF
-if HAS_PYDOE2:
+if HAS_PYDOE3:
+    # pyDOE3 与 pyDOE2 的行顺序不同（2D/CCD/BB 的部分设计整体重排），但无序行集合等价。
+    # DOE 设计矩阵的语义是"运行组合的集合"（randomize 前顺序不承载信息），因此对两侧
+    # 行排序后比较；保留原始数值精度，仅用 key 排序。
+    def _doe_order_insensitive(v):
+        arr = np.asarray(v, dtype=float)
+        if arr.ndim != 2:
+            return v
+        order = sorted(range(len(arr)), key=lambda i: tuple(np.round(arr[i], 12)))
+        return arr[order]
+
     def doe_coded(levels):
         idx = fullfact(levels)
         coded = []
@@ -1445,22 +1462,22 @@ if HAS_PYDOE2:
                 coded_row.append(0.0 if L <= 1 else 2.0*j/(L-1) - 1.0)
             coded.append(coded_row)
         return np.array(coded)
-    cross_check("DOE.FULL_2x2", doe_coded([2, 2]))
-    cross_check("DOE.FULL_2x3", doe_coded([2, 3]))
-    cross_check("DOE.FULL_3x3", doe_coded([3, 3]))
+    cross_check("DOE.FULL_2x2", doe_coded([2, 2]), normalize=_doe_order_insensitive)
+    cross_check("DOE.FULL_2x3", doe_coded([2, 3]), normalize=_doe_order_insensitive)
+    cross_check("DOE.FULL_3x3", doe_coded([3, 3]), normalize=_doe_order_insensitive)
     # Fractional factorial (2-level ½ fraction, Minitab default generator: last factor = product)
-    cross_check("DOE.FRAC_4", fracfact('a b c abc'))
-    cross_check("DOE.FRAC_5", fracfact('a b c d abcd'))
-    cross_check("DOE.FRAC_6", fracfact('a b c d e abcde'))
+    cross_check("DOE.FRAC_4", fracfact('a b c abc'), normalize=_doe_order_insensitive)
+    cross_check("DOE.FRAC_5", fracfact('a b c d abcd'), normalize=_doe_order_insensitive)
+    cross_check("DOE.FRAC_6", fracfact('a b c d e abcde'), normalize=_doe_order_insensitive)
     # Response surface (central composite, rotatable alpha = 2^(k/4))
-    cross_check("DOE.RSM_2", ccdesign(2, alpha='rotatable'))
-    cross_check("DOE.RSM_3", ccdesign(3, alpha='rotatable'))
+    cross_check("DOE.RSM_2", ccdesign(2, alpha='rotatable'), normalize=_doe_order_insensitive)
+    cross_check("DOE.RSM_3", ccdesign(3, alpha='rotatable'), normalize=_doe_order_insensitive)
     # Box-Behnken (response surface, 3-level)
-    cross_check("DOE.BB_3", bbdesign(3))
-    cross_check("DOE.BB_4", bbdesign(4))
+    cross_check("DOE.BB_3", bbdesign(3), normalize=_doe_order_insensitive)
+    cross_check("DOE.BB_4", bbdesign(4), normalize=_doe_order_insensitive)
 else:
     SKIP += 1
-    print("  SKIP DOE cross-check: pyDOE2 not installed (pip install pyDOE2)")
+    print("  SKIP DOE cross-check: pyDOE3 not installed (pip install pyDOE3)")
 
 # 标准 L8 编码矩阵（A,B,C,ABC 列序）为硬编码参考——主效应按二进制位降序，交互列=乘积；
 # 与 C# TaguchiCoded 活体对照。
