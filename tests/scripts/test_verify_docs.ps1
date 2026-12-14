@@ -37,7 +37,9 @@ function Copy-RepoFixture {
     #（场景 B 的徽章文本残留进 C/D/…；要求"干净全绿"的 I2 被 I1 的残留污染而假失败）。
     $script:fixtureSeq++
     $dst = Join-Path $tmpRoot ("fixture-" + $script:fixtureSeq)
-    robocopy $repo $dst /E /XD bin obj .git BenchmarkDotNet.Artifacts logs better-harness __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
+    # 2026-12-15 复查 F-5：本地工具/生成目录不入夹具——codegraph 索引可能被并发 sync 锁定，
+    # 且 16MB 的 .codegraph 会被 40+ 场景重复复制（放大耗时与 robocopy 失败窗口）。
+    robocopy $repo $dst /E /XD bin obj .git BenchmarkDotNet.Artifacts logs better-harness __pycache__ .codegraph .opencode-goal site .qoder .claude .vs artifacts nupkg coverage coverage-local coverage-reg /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy 失败: $LASTEXITCODE" }
     # 2026-10-10 审查 G-1：仓库里 git-ignored 的 **.dna 生成物**必须从 fixture 清除，否则
     # 场景 A/H3/I2/K3（要求"全部通过"）会被真实仓库的残留污染而假失败——实测一处残留即让本自测
@@ -414,7 +416,8 @@ Run-VerifyDocs $fixtureW "文档侧参数条目" $true
 # --- 场景 X（G-2/G-3）：markdown 标记 / 全角数字不得让计数检查失明 ---
 # 2026-10-10 实测：数字与量词/UDF 之间插入加粗、行内代码、斜体标记，或写成全角数字、
 # 数字带正号、量词加括号、前置“约”字、倒装加粗 —— 共 8 种写法在旧实现下**全部逃逸**
-# （旧模式要求 \d 与量词/UDF 直接相邻）。逐变体独立注入 + 断言 FAIL。
+# （旧模式要求 \d 与量词/UDF 直接相邻）。2026-12-15 复查 F-4 补单星号斜体变体；
+# 逐变体独立注入 + 断言 FAIL。
 # 字面量只放在本 .ps1 内：verify-docs 扫描的散文计数域是 *.md 与 src/**/*.cs，不含 .ps1，
 # 故这些“假计数”不会反过来污染真实仓库的检查 16。
 Write-Host "[X] 检查 16/20 计数变体（markdown 标记 / 全角数字）"
@@ -426,7 +429,8 @@ $variants16 = @(
     ('E', '共 999（个）UDF'),
     ('F', '共 ９９９ 个 UDF'),
     ('G', '总共约 999 个 UDF'),
-    ('H', 'UDF 数量：**999**')
+    ('H', 'UDF 数量：**999**'),
+    ('I', '共 *999* 个 UDF')
 )
 foreach ($v in $variants16) {
     $fixtureX = Copy-RepoFixture

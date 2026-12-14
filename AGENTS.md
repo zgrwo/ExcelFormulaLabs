@@ -88,8 +88,9 @@ src/<Module>/<X>Udf.cs     ← 手写部分：using、partial 类、参数预处
 - **新增/修改 UDF**：改 `udf-metadata/*.json` → 运行 `python tools/udfgen.py generate` → 只跑 Core/测试。
   `udfgen.py extract` 是**引导工具**，元数据建立后勿再运行（会把已迁移的声明抽成空）。
 - **改实现逻辑**：改 Core 层，或在元数据 `expr` 中调整调用表达式。
-- **门禁**：`scripts/verify-udfgen.ps1` 一次跑两项——`udfgen.py verify`（生成物 ↔ 元数据）与
-  `udfgen.py verify-api`（api-reference 表体 ↔ 元数据），任一不一致即 FAIL。
+- **门禁**：`scripts/verify-udfgen.ps1` 一次跑四项——`udfgen.py verify`（生成物 ↔ 元数据）、
+  `udfgen.py verify-api`（api-reference 表体 ↔ 元数据）、UDF 签名与最近 v-tag 不回退
+  （删除/参数或返回变化即 FAIL；新增允许；无 git tag 的导出包显式 SKIP），任一 FAIL 即阻断。
 - **语句体 UDF**（12 个 `*_ASYNC`）保留手写，但其函数名/描述/参数仍须与元数据一致（同上门禁覆盖）。
 - **api-reference.md 的表体也是生成物**：`## X.* -- 中文名` 章节内的表格由元数据渲染，
   块首尾带 `<!-- BEGIN:generated X -->` / `<!-- END:generated -->` 标记。
@@ -124,6 +125,7 @@ ExcelFormulaLabs/
 ├── CONTRIBUTING.md               # 贡献指南（提交规范 + 发版流程）
 ├── CODE_OF_CONDUCT.md            # 行为准则
 ├── SECURITY.md                   # 安全政策
+├── GOVERNANCE.md                 # 治理与维护者职责
 ├── LICENSE                       # MIT
 ├── FUNDING.yml                   # 资助信息
 ├── nuget.config                  # NuGet 源
@@ -191,7 +193,7 @@ ExcelFormulaLabs/
 | 文档一致性（20 个编号项；运行时 28 条断言 = 27 PASS + 1 SKIP，以脚本输出为准） | `powershell -File scripts/verify-docs.ps1` |
 | 提交前红线（6 项） | `powershell -File scripts/pre-commit-check.ps1` |
 | 测试质量（零断言/恒真断言 FAIL，存在性断言预算 0） | `powershell -File scripts/check-test-quality.ps1` |
-| UDF 生成物一致性（元数据 ↔ `src/**/*.g.cs`；ADR-0011） | `powershell -File scripts/verify-udfgen.ps1` |
+| UDF 生成物一致性与 UDF 签名兼容（元数据 ↔ `src/**/*.g.cs`；与最近 tag 的 api-reference 不回退；ADR-0011） | `powershell -File scripts/verify-udfgen.ps1` |
 | CI 同口径覆盖率门禁（**行 + 分支**：line 92/86/86、branch 84/76/82；阈值单一定义在脚本内，ci.yml 只调用它） | `powershell -File scripts/coverage.ps1`（或 `verify-all.ps1 -WithCoverage`） |
 | 静态分析（AnalysisMode=Recommended，0 警告门禁） | 随 `dotnet build` 强制（src/，net8 目标；抑制清单见 `.editorconfig`） |
 | 治理脚本自测 | `powershell -File tests/scripts/run-tests.ps1` |
@@ -208,7 +210,6 @@ ExcelFormulaLabs/
 ## AGENTS.md 生态兼容
 
 - 本文件即 `AGENTS.md`（大写）——2026 年跨工具事实标准（Codex / Copilot / Windsurf / JetBrains / Gemini / QoderCN 均可直接读取）。
-- Claude Code 需要 `CLAUDE.md` 副本：`Copy-Item AGENTS.md CLAUDE.md`（每次修改 AGENTS.md 后需重新创建；CLAUDE.md 不入库登记）。
 - 子目录级 AGENTS.md（多模块仓库时）：写清「你只管 X，不要碰 Y」，越靠近当前目录优先级越高。
 - **Agent 看不见的事实**（写在文档而不依赖代码推断）：包管理/构建工具选择（dotnet SDK 8.0）、生成文件目录（bin/ obj/ BenchmarkDotNet.Artifacts/ 禁止手改）、聚焦测试命令（改单模块先跑 `tests/<Module>.Tests`）、安全边界（FS 沙箱默认关闭、NuGet push 与 Release 需人工确认）、修改模块边界前必读 `docs/specification/api-reference.md`。
 
@@ -315,6 +316,6 @@ ExcelFormulaLabs/
 | [user-manual.md](docs/user-manual/user-manual.md) | 学习教程 | 每函数详细示例 + 结果解读 |
 | [project-structure.md](docs/governance/project-structure.md) | 结构地图 | 文件职责与层级关系 |
 | [documentation.md](docs/governance/documentation.md) | 文档职责 | 各文档分工与维护规则 |
-| [adr/](docs/adr/adr-template.md) | 决策记录 | 架构决策 ADR 0001-0011 |
+| [adr/](docs/adr/adr-template.md) | 决策记录 | 架构决策 ADR 0001-0012 |
 | [CHANGELOG.md](CHANGELOG.md) | 变更记录 | 版本变更历史（与 tag 强制一致） |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南 | 开发/PR/发版流程 |

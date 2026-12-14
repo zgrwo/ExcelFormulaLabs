@@ -679,6 +679,53 @@ public class RegressionMixedScaleTests
         ((double)r["r_squared"]).Should().BeApproximately(1.0, 1e-12);
     }
 
+    [Fact]
+    public void FitWLS_tiny_and_huge_response_scale_restores_coefficients()
+    {
+        // 2026-12-15 复查 F-2：FitOLSCore 已做 y 归一化，但 FitWLS 随后用原始 y
+        // 重算加权 TSS/SSE，导致极端 y 被误报为权重响应为常量/数值不稳定。
+        var X = new double[,] { { 1 }, { 2 }, { 3 }, { 4 }, { 5 } };
+        var weights = new[] { 1.0, 1, 1, 1, 1 };
+        foreach (double scale in new[] { 1e-200, 1e300 })
+        {
+            var y = new[] { 1 * scale, 2 * scale, 3 * scale, 4 * scale, 5 * scale };
+            var r = RegressionCore.FitWLS(X, y, weights);
+            var beta = (double[])r["coefficients"];
+            beta[0].Should().BeApproximately(0.0, Math.Abs(scale) * 1e-12);
+            beta[1].Should().BeApproximately(scale, Math.Abs(scale) * 1e-10);
+            ((double)r["r_squared"]).Should().BeApproximately(1.0, 1e-10);
+        }
+    }
+
+    [Fact]
+    public void FitRidge_tiny_and_huge_response_scale_restores_coefficients()
+    {
+        // 2026-12-15 复查 F-2：FitRidge 独立于 FitOLSCore，没有 y 归一化；
+        // 同组 X/y/λ 在微小与巨大 y 量纲下都应得到预缩放等价的有限系数。
+        var X = new double[,] { { 1 }, { 2 }, { 3 }, { 4 }, { 5 } };
+        var normalR2 = (double)RegressionCore.FitRidge(X, new[] { 1.0, 2, 3, 4, 5 }, 1.0)["r_squared"];
+        foreach (double scale in new[] { 1e-200, 1e300 })
+        {
+            var y = new[] { 1 * scale, 2 * scale, 3 * scale, 4 * scale, 5 * scale };
+            var r = RegressionCore.FitRidge(X, y, 1.0);
+            var beta = (double[])r["coefficients"];
+            beta[0].Should().BeApproximately(3.0 / 11.0 * scale, Math.Abs(scale) * 1e-10);
+            beta[1].Should().BeApproximately(10.0 / 11.0 * scale, Math.Abs(scale) * 1e-10);
+            ((double)r["r_squared"]).Should().BeApproximately(normalR2, 1e-10);
+        }
+    }
+
+    [Fact]
+    public void FitOLS_nonperfect_tiny_response_sse_underflow_is_nan()
+    {
+        // 2026-12-15 复查 F-3：归一化后的 sse 回缩为 0 时不得静默报告 0；
+        // 真值 1.666...e-361 无法表示，同批 VAR/ANOVA 对不可表示下溢统一封顶 NaN。
+        var X = new double[,] { { 1 }, { 2 }, { 3 } };
+        var r = RegressionCore.FitOLS(X, new[] { 1e-180, 2e-180, 4e-180 });
+        double.IsNaN((double)r["sse"]).Should().BeTrue();
+        ((double[])r["residuals"]).Should().Contain(v => v != 0.0);
+    }
+
     // 2026-10-10 审查 D-5：R.ConditionNumber() 曾落在既有 try/catch **之外**——
     // 列量级 ≥1e160 时它内部的托管 SVD 不收敛并抛 MathNet NonConvergenceException
     // （**不是** ArgumentException），用户只拿到裸 #VALUE!，而同族其它拒绝路径都给

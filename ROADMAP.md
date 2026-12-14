@@ -43,7 +43,7 @@ Excel 函数增强库：240 UDF，基于 C# / Excel-DNA，双 TFM（net48 + net8
 - [ ] 静态分析补盲（IDE0051 未用私有成员 / CA1812 未实例化内部类）接入 CI
 - [x] 覆盖率爬坡至 90+（Foundation 96.02% / Analytics 90.2% / DataToolkit 90.18%，门禁 92/86/86）
 - [x] 英文 API 摘要页（`docs/api-summary.en.md`）
-- [x] Excel COM E2E（`scripts/test-load-unload.py`）定期化评估结论落地（ADR-0010：暂不纳入 CI）
+- [x] Excel COM E2E（`scripts/test-load-unload.py`）定期化评估结论落地（ADR-0010：暂不纳入 CI；2026-12-15 由 ADR-0012 开放 opt-in self-hosted 工作流）
 
 ### 中期：v2.5（用户价值）
 
@@ -51,13 +51,14 @@ Excel 函数增强库：240 UDF，基于 C# / Excel-DNA，双 TFM（net48 + net8
 - [x] 手册按模块拆页（16 模块分页 + 总览/错误参考页，文档站导航）
 - [x] 示例工作簿扩展（SOLVE 模型质量/方程、DOE 效应/ANOVA/Pareto 进阶示例）
 
-> Excel COM E2E 定期化评估结论（2026-09-23）：暂不纳入 CI，保持发版前手工检查——
-> 详见 [ADR-0010](docs/adr/0010-excel-com-e2e-scheduling.md)。
+> Excel COM E2E 现状（2026-12-15）：已提供 `excel-e2e.yml` opt-in 工作流，需具备桌面版 Excel 的
+> self-hosted runner 才能运行；未配置 runner 时仍保持发版前手工检查。决策见
+> [ADR-0012](docs/adr/0012-excel-e2e-selfhosted-workflow.md)（替代 ADR-0010）。
 
 ### 远期：v3.0（稳定性承诺）
 
 - [ ] 公共 API 稳定性承诺（弃用策略 + 语义化版本边界）
-- [ ] Excel COM E2E 定期化（依赖 self-hosted runner，见评估结论）
+- [ ] Excel COM E2E 定期化（工作流已就绪；待具备 Excel 的 self-hosted runner 配置）
 
 ## 可认领任务（good first issue 候选）
 

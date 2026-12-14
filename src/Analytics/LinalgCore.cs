@@ -531,10 +531,11 @@ namespace ExcelFormulaLabs.Analytics
             // 数值秩对公共正缩放不变：归一化后 SVD（大量纲下 MathNet 会 NonConvergence）。
             var A = Matrix<double>.Build.DenseOfArray(NormalizedCopy(m, MaxAbs(m)));
             var svd = SvdOf(A, computeVectors: false);
-            // Use relative tolerance (MATLAB/numpy convention) when tol <= 0
+            // Use relative tolerance (MATLAB/numpy convention) when tol <= 0.
+            // numpy matrix_rank 使用 S.max() * max(M,N) * eps（eps=2.220446049250313e-16）。
             double effectiveTol = tol > 0
                 ? tol
-                : (svd.S.Count > 0 ? svd.S.Maximum() * Math.Max(m.GetLength(0), m.GetLength(1)) * 1e-16 : 1e-10);
+                : (svd.S.Count > 0 ? svd.S.Maximum() * Math.Max(m.GetLength(0), m.GetLength(1)) * 2.220446049250313e-16 : 1e-10);
             return svd.S.Count(s => s > effectiveTol);
         }
 

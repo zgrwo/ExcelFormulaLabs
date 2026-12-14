@@ -15,9 +15,7 @@ namespace ExcelFormulaLabs.DataToolkit
         /// 数组后续格子不再各耗 5s。无 UDF 预算作用域时（直接 Core 调用）等价原 5s。</summary>
         private static TimeSpan BudgetedTimeout()
         {
-            RegexBudget.ThrowIfExhausted("Regex operation");
-            var remaining = RegexBudget.Remaining;
-            return remaining < Timeout ? remaining : Timeout;
+            return RegexBudget.ClampedTimeout(Timeout);
         }
 
         /// <summary>Throw if pattern exceeds <see cref="MaxPatternLength"/>.</summary>

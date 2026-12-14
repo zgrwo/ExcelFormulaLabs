@@ -96,6 +96,21 @@ Write-Host "[6/17] 除法无守卫应被检出 (NAN_INF_GUARD)"
 $c6 = New-Fixture "nanguard" @{ "src\StatsCore.cs" = "internal static class StatsCore { internal static double R(double a, double b) { return a / b; } }`n" }
 Run-Check $c6 "NAN_INF_GUARD"
 
+# --- 场景 6b：同一文件内别的方法有守卫，不得掩盖本方法的无守卫除法 ---
+Write-Host "[6b] 方法级守卫：有守卫的方法不得掩盖另一方法的无守卫除法"
+$c6b = New-Fixture "nanguard-methods" @{
+    "src\StatsCore.cs" = @"
+internal static class StatsCore {
+    internal static double Guarded(double a, double b) {
+        if (double.IsNaN(a) || double.IsInfinity(b)) return double.NaN;
+        return a / b;
+    }
+    internal static double Unguarded(double a, double b) { return a / b; }
+}
+"@
+}
+Run-Check $c6b "NAN_INF_GUARD"
+
 # --- 场景 7：object[,] 无 hasHeaders ---
 Write-Host "[7/17] object[,] 无 hasHeaders 应被检出 (HAS_HEADERS)"
 $c7 = New-Fixture "headers" @{ "src\TableCore.cs" = "internal static class TableCore { internal static object[] Foo(object[,] data) { return null; } }`n" }

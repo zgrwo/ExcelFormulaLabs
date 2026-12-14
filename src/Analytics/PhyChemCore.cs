@@ -33,11 +33,15 @@ namespace ExcelFormulaLabs.Analytics
         };
 
         // CultureInvariant：元素/括号记号与文化无关，与全库约定一致。
-        private static readonly Regex ElemRx = new(@"([A-Z][a-z]?)(\d*)", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
-        // 整串消费校验——元素记号必须覆盖全部输入（与 ElemRx 同构）。
-        private static readonly Regex ElemFullRx = new(@"^([A-Z][a-z]?\d*)+$", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
-        private static readonly Regex ParenRx = new(@"\(([^()]+)\)(\d*)", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
-        private static readonly Regex BrackRx = new(@"\[([^\[\]]+)\](\d*)", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        private const string ElemPattern = @"([A-Z][a-z]?)(\d*)";
+        // 整串消费校验——元素记号必须覆盖全部输入（与 ElemPattern 同构）。
+        private const string ElemFullPattern = @"^([A-Z][a-z]?\d*)+$";
+        private const string ParenPattern = @"\(([^()]+)\)(\d*)";
+        private const string BrackPattern = @"\[([^\[\]]+)\](\d*)";
+        private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
+        private static TimeSpan BudgetedTimeout() => RegexBudget.ClampedTimeout(RegexTimeout);
+        private static string ReplaceBudgeted(string input, string pattern, MatchEvaluator evaluator)
+            => Regex.Replace(input, pattern, evaluator, RegexOptions.CultureInvariant, BudgetedTimeout());
 
         /// <summary>
         /// Compute molecular weight from a chemical formula string.
@@ -87,16 +91,17 @@ namespace ExcelFormulaLabs.Analytics
                 }
                 return total;
             }
-            formula = BrackRx.Replace(formula, m =>
+            formula = ReplaceBudgeted(formula, BrackPattern, m =>
                 ExpandGroup(m.Groups[1].Value, ParseCount(m.Groups[2].Value)));
-            formula = ParenRx.Replace(formula, m =>
+            formula = ReplaceBudgeted(formula, ParenPattern, m =>
                 ExpandGroup(m.Groups[1].Value, ParseCount(m.Groups[2].Value)));
             // 整串必须被元素记号完全消费，残留 → NaN：否则 "H2Oxyz" 会静默按已匹配部分
             // 计算（= 18.015），与全小写 "h2o"（零匹配）返回 NaN 的拒收口径不一致。
-            if (!ElemFullRx.IsMatch(formula)) return double.NaN;
+            if (!Regex.IsMatch(formula, ElemFullPattern, RegexOptions.CultureInvariant, BudgetedTimeout()))
+                return double.NaN;
             double mw = 0;
             bool matched = false;
-            foreach (Match m in ElemRx.Matches(formula))
+            foreach (Match m in Regex.Matches(formula, ElemPattern, RegexOptions.CultureInvariant, BudgetedTimeout()))
             {
                 matched = true;
                 string elem = m.Groups[1].Value;
@@ -110,7 +115,7 @@ namespace ExcelFormulaLabs.Analytics
         }
 
         private static string ExpandGroup(string inner, int mult) =>
-            ElemRx.Replace(inner, m =>
+            ReplaceBudgeted(inner, ElemPattern, m =>
             {
                 string el = m.Groups[1].Value;
                 // ParseCount ≤ int.MaxValue 与倍数 mult ≤ int.MaxValue 的乘积在 unchecked int
@@ -136,7 +141,7 @@ namespace ExcelFormulaLabs.Analytics
             if (long.TryParse(s, out long big))
                 throw new ArgumentException(
                     $"Subscript '{s}' is too large. The maximum supported subscript is {int.MaxValue}.");
-            if (Regex.IsMatch(s, @"^\d+$", RegexOptions.None, TimeSpan.FromSeconds(5))) // 纯数字但超 long 范围（>19 位）
+            if (Regex.IsMatch(s, @"^\d+$", RegexOptions.None, BudgetedTimeout())) // 纯数字但超 long 范围（>19 位）
                 throw new ArgumentException(
                     $"Subscript '{s}' is too large. The maximum supported subscript is {int.MaxValue}.");
             return 1; // non-numeric → treat as 1 (e.g. malformed token)
@@ -156,7 +161,7 @@ namespace ExcelFormulaLabs.Analytics
             // ≤ 0 物理无意义（-300℃ → -26.85 K 不得静默返回）。
             if (double.IsNaN(k) || k <= 0) return double.NaN;
             // 有限大输入（1e308）× 换算常数可溢出 ±Inf → NaN 封顶（模块约定，见 CapNaN）。
-            return CapNaN(to.ToUpperInvariant() switch
+            return NumericGuard.CapNaN(to.ToUpperInvariant() switch
             {
                 "C" or "CELSIUS" => k - 273.15,
                 "F" or "FAHRENHEIT" => (k - 273.15) * 9.0 / 5.0 + 32,
@@ -179,7 +184,7 @@ namespace ExcelFormulaLabs.Analytics
             };
             if (double.IsNaN(pa)) return double.NaN;
             // 有限大输入 × 换算常数（如 1e308 atm → Pa）可溢出 ±Inf → NaN 封顶（模块约定）。
-            return CapNaN(to.ToUpperInvariant() switch
+            return NumericGuard.CapNaN(to.ToUpperInvariant() switch
             {
                 "ATM" => pa / 101325, "PA" or "PASCAL" => pa, "KPA" => pa / 1000,
                 "BAR" => pa / 100000, "PSI" => pa / 6894.757293168,
@@ -200,7 +205,7 @@ namespace ExcelFormulaLabs.Analytics
                 "FT3" => v * 28.316846592, _ => double.NaN,
             };
             // 有限大输入 × 换算常数可溢出 ±Inf → NaN 封顶（模块约定）。
-            return CapNaN(to.ToUpperInvariant() switch
+            return NumericGuard.CapNaN(to.ToUpperInvariant() switch
             {
                 "L" or "LITER" => l, "ML" => l * 1000, "M3" => l / 1000,
                 "GAL" or "GALLON" => l / 3.785411784, "QT" or "QUART" => l / 0.946352946,
@@ -219,7 +224,7 @@ namespace ExcelFormulaLabs.Analytics
                 _ => double.NaN,
             };
             // 有限大输入 × 换算常数可溢出 ±Inf → NaN 封顶（模块约定）。
-            return CapNaN(to.ToUpperInvariant() switch
+            return NumericGuard.CapNaN(to.ToUpperInvariant() switch
             {
                 "KG" => g / 1000, "G" or "GRAM" => g, "MG" => g * 1000,
                 "LB" or "LBS" => g / 453.59237, "OZ" => g / 28.349523125, "TON" => g / 1e6,
@@ -250,20 +255,20 @@ namespace ExcelFormulaLabs.Analytics
             {
                 if (!v.HasValue || !n.HasValue || !t.HasValue) return double.NaN;
                 // 溢出 ±Inf → NaN（模块约定）。
-                return v.Value == 0 ? double.NaN : CapNaN(n.Value * r * t.Value / v.Value);
+                return v.Value == 0 ? double.NaN : NumericGuard.CapNaN(n.Value * r * t.Value / v.Value);
             }
             if (!v.HasValue)
             {
                 if (!p.HasValue || !n.HasValue || !t.HasValue) return double.NaN;
-                return p.Value == 0 ? double.NaN : CapNaN(n.Value * r * t.Value / p.Value);
+                return p.Value == 0 ? double.NaN : NumericGuard.CapNaN(n.Value * r * t.Value / p.Value);
             }
             if (!n.HasValue)
             {
                 if (!p.HasValue || !v.HasValue || !t.HasValue) return double.NaN;
-                return t.Value == 0 ? double.NaN : CapNaN(p.Value * v.Value / (r * t.Value));
+                return t.Value == 0 ? double.NaN : NumericGuard.CapNaN(p.Value * v.Value / (r * t.Value));
             }
             if (!p.HasValue || !v.HasValue || !n.HasValue) return double.NaN;
-            return n.Value == 0 ? double.NaN : CapNaN(p.Value * v.Value / (n.Value * r));
+            return n.Value == 0 ? double.NaN : NumericGuard.CapNaN(p.Value * v.Value / (n.Value * r));
         }
 
         internal static double GasToSTP(double vol, double temp, double press,
@@ -277,14 +282,11 @@ namespace ExcelFormulaLabs.Analytics
                 return double.NaN;
             // 溢出 ±Inf → NaN：与模块 "Infinity capped to NaN" 约定一致
             // （防错原则①——Inf 会继续传播进下游计算）。
-            return CapNaN(vol * pAtm * (273.15 / tK));
+            return NumericGuard.CapNaN(vol * pAtm * (273.15 / tK));
         }
-
-        /// <summary>Non-finite result → NaN（模块约定：不向 Excel 泄漏 ±Inf）。</summary>
-        private static double CapNaN(double v) => double.IsInfinity(v) ? double.NaN : v;
 
         // 零分母守卫在 Core 层（红线① UDF 仅分发）；m/v 溢出 ±Inf → NaN 封顶
         // （1e308/1e-308 不得直漏）。
-        internal static double Density(double m, double v) => v == 0 ? double.NaN : CapNaN(m / v);
+        internal static double Density(double m, double v) => v == 0 ? double.NaN : NumericGuard.CapNaN(m / v);
     }
 }

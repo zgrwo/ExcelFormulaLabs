@@ -154,6 +154,13 @@ namespace ExcelFormulaLabs.DataToolkit
                     foreach (var segment in remaining.Split(new[] { Path.DirectorySeparatorChar },
                              StringSplitOptions.RemoveEmptyEntries))
                     {
+                        // Windows 文件 API 会忽略段尾的空格/点，而 Path.GetFullPath 只把
+                        // 恰好 "."/".." 当作特殊段。拒绝归一化后落在特殊段的写法，避免
+                        // 校验串与系统实际解析串语义分叉（例如 ".. " / ".. ." / ". "）。
+                        string trimmedSegment = segment.TrimEnd(' ', '.');
+                        if (trimmedSegment.Length == 0 || trimmedSegment == "." || trimmedSegment == "..")
+                            throw new UnauthorizedAccessException(
+                                "Path contains an ambiguous '.'/'..' segment after trailing space/dot normalization.");
                         checkPath = Path.Combine(checkPath, segment);
                         if (Directory.Exists(checkPath) || File.Exists(checkPath))
                         {

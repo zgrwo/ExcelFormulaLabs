@@ -106,8 +106,8 @@ namespace ExcelFormulaLabs.Analytics
                 // 量化下限 sse ≳ (ULP·‖y‖)² 使 |t| ≲ √(n·df)/eps ≈ 1e16（实测 y=4e153·±1
                 // + 1ULP 噪声 → F=3.15e31、SS=1.28e308 全部有限）——t 路径当前不可达 Inf，
                 // 封顶仅防御上游守卫被移除/语义变更后的回归。
-                double ssJ = double.IsNaN(t) || double.IsInfinity(t) ? double.NaN : CapNaN(mse * t * t);
-                double fJ = double.IsNaN(t) || double.IsInfinity(t) ? double.NaN : CapNaN(t * t);
+                double ssJ = double.IsNaN(t) || double.IsInfinity(t) ? double.NaN : NumericGuard.CapNaN(mse * t * t);
+                double fJ = double.IsNaN(t) || double.IsInfinity(t) ? double.NaN : NumericGuard.CapNaN(t * t);
                 result[j + 1, 0] = terms[j];
                 result[j + 1, 1] = ssJ;
                 result[j + 1, 2] = 1L;
@@ -129,7 +129,7 @@ namespace ExcelFormulaLabs.Analytics
             double tss = 0;
             for (int i = 0; i < y.Length; i++) { double d = y[i] - mean; tss += d * d; }
             result[nTerms + 2, 0] = "Total";
-            result[nTerms + 2, 1] = CapNaN(tss);
+            result[nTerms + 2, 1] = NumericGuard.CapNaN(tss);
             result[nTerms + 2, 2] = dfError + nTerms; // n - 1
             return result;
         }
@@ -261,7 +261,5 @@ namespace ExcelFormulaLabs.Analytics
             return col;
         }
 
-        /// <summary>Non-finite result → NaN（模块约定：不向 Excel 泄漏 ±Inf）。</summary>
-        private static double CapNaN(double v) => double.IsInfinity(v) ? double.NaN : v;
     }
 }

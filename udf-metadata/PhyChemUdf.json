@@ -22,7 +22,7 @@
      "pname": "f"
     }
    ],
-   "expr": "ElementWiseMapper.MapOver<string,double>(f,PhyChemCore.MolecularWeight)",
+   "expr": "{using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,double>(f,PhyChemCore.MolecularWeight);}",
    "generated": true,
    "returns": "double",
    "doc": "分子量计算，如 `\"H2SO4\"` → 98.078",

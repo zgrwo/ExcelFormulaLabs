@@ -857,6 +857,29 @@ namespace ExcelFormulaLabs.Analytics.Tests
         StatsCore.Product(new[] { 2.0, 3.0, 4.0 }).Should().BeApproximately(24.0, 1e-10);
     }
 
+    [Fact] public void Product_mixed_scale_precision_loss_counterexample()
+    {
+        // 2026-12-15 复查 F-1：两端交替配对的单累加器仍会经过次正规中间积，
+        // 8 因子用例的真值 1e-219 可表示，旧算法却静默返回 9.999888671826832e-220。
+        // 精确十进制：1e243 * 1e36 * 1e-59 * 1e-212 * 1e-230 * 1e-265 * 1e124 * 1e144 = 1e-219。
+        StatsCore.Product(new[]
+        {
+            1e243, 1e36, 1e-59, 1e-212, 1e-230, 1e-265, 1e124, 1e144
+        }).Should().BeApproximately(1e-219, 1e-232);
+    }
+
+    [Fact] public void Product_mixed_scale_false_nan_counterexamples()
+    {
+        // 2026-12-15 复查 F-1：中间积下溢归零被误判为真值不可表示。
+        // 1e193 * 1e-278 * 1e172 * 1e-264 = 1e-177；1e189 * 1e166 * ... * 1e-284 = 1e-283。
+        StatsCore.Product(new[] { 1e193, 1e-278, 1e172, 1e-264 })
+            .Should().BeApproximately(1e-177, 1e-190);
+        StatsCore.Product(new[]
+        {
+            1e189, 1e166, 1e-95, 1e294, 1e-233, 1e-303, 1e-17, 1e-284
+        }).Should().BeApproximately(1e-283, 1e-296);
+    }
+
     [Fact] public void Stdev_recovers_representable_value_at_extreme_scale()
     {
         // D-2：真 sd 可表示却被"原始尺度平方"丢失。

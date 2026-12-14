@@ -13,7 +13,7 @@
 | `docs/user-manual/user-manual.md` | 最终用户 | "我要做 X，怎么操作？" | 用户可见功能变更 |
 | `docs/governance/project-structure.md` | 开发者/AI | "代码在哪？文件干什么？"（**结构唯一信源**） | 文件新增/删除/移动 |
 | `skills/*.md` | AI 编码 | "这个语言/框架有什么陷阱？" | 发现新陷阱/模式 |
-| `logs/{reports,release}/*.md` | 审查者/AI | "审查结论、证据与修复验证在哪？"（**审查报告唯一存放位置**，不入库） | 每次审查/复查/发布审计完成 |
+| `logs/{reports,release,probes}/**` | 审查者/AI | "审查结论、证据与修复验证在哪？"（**审查报告/证据唯一存放位置**，不入库） | 每次审查/复查/发布审计完成 |
 
 ## 禁止事项
 
@@ -24,7 +24,7 @@
 | 在代码注释中写使用教程 | 教程属于 user-manual.md |
 | 在 api-reference 中写实现细节 | api-reference 只写签名和行为契约 |
 | 在 AGENTS.md 中写编码细节 | 编码细节属于 skills/ |
-| 审查报告放入 docs/ 子目录或其他位置 | 审查/复查/审计报告一律存放于 logs/{reports,release}/，不入库 |
+| 审查报告放入 docs/ 子目录或其他位置 | 审查/复查/审计报告/探针证据一律存放于 logs/{reports,release,probes}/，不入库 |
 
 ## 维护规则
 
@@ -44,7 +44,7 @@
   → docs/governance/context.md（唯一定义）
 
 审查/复查/发布审计完成
-  → logs/reports/ 或 logs/release/（唯一存放位置，不入库）
+  → logs/reports/ 或 logs/release/（审查/审计报告，不入库）
   → 与审查直接相关的过程产物（probe 脚本/复现证据）放 logs/probes/
 ```
 

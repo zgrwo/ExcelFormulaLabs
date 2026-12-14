@@ -32,8 +32,8 @@
 #
 # 在 CI / self-hosted runner 上使用：
 #   - 必须挂到**装有桌面版 Excel 的 Windows self-hosted runner**（GitHub 托管 runner 无 Excel）。
-#     runs-on 标签（如 [self-hosted, windows, excel]）由维护者决定；本仓库当前**未**把它接入
-#     .github/workflows/ci.yml —— 是否接入、挂哪个 runner 是维护者决策，本脚本只保证自身具备门禁语义。
+#     runs-on 标签为 [self-hosted, windows, excel]；opt-in 工作流见
+#     .github/workflows/excel-e2e.yml（ADR-0012），不在 PR/fork 上执行。
 #   - job 步骤示例（务必让非 0 退出码直接失败，**不要** continue-on-error）：
 #       - run: dotnet build ExcelFormulaLabs.sln -c Release -m:1
 #       - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-xll.ps1

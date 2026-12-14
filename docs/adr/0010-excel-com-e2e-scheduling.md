@@ -1,7 +1,7 @@
 # ADR-0010: Excel COM E2E 测试定期化评估 — 暂不纳入 CI
 
 **日期**: 2026-09-23
-**状态**: 已确认
+**状态**: 已废弃（2026-12-15，由 [ADR-0012](0012-excel-e2e-selfhosted-workflow.md) 替代）
 **关系**: 路线图 Phase 3「Excel COM E2E（`test-load-unload.py`）定期化评估（self-hosted runner）」结论
 
 ## 上下文

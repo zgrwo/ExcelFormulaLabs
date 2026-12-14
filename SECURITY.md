@@ -4,11 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.2.x   | :white_check_mark: |
-| 2.1.x   | :white_check_mark: |
-| 2.0.x   | :white_check_mark: |
-| 1.0.x   | :x:                |
-| < 1.0.0 | :x:                |
+| 2.5.x   | :white_check_mark: |
+| < 2.5   | :x:                |
+
+当前仅最新 minor 版本（2.5.x）获得安全更新；旧版本请先升级到最新版本再复现报告。
 
 ## Reporting a Vulnerability
 

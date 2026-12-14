@@ -24,6 +24,36 @@ namespace ExcelFormulaLabs.Analytics
             return m;
         }
 
+        /// <summary>响应量纲极端（max|y| &lt; 1e-150 或 &gt; 1e150）时按 max|y| 归一化；
+        /// 返回 true 时 work 为缩放后的 y，scale 为原量纲因子。常规量纲返回原始数组不变
+        /// （与 FitOLSCore 的 D-4 策略一致，避免常规结果逐位变化）。</summary>
+        private static bool TryNormalizeResponse(double[] y, out double[] work, out double scale)
+        {
+            scale = 0;
+            foreach (double v in y)
+            {
+                double a = Math.Abs(v);
+                if (a > scale) scale = a;
+            }
+            if (!(scale > 0 && !double.IsInfinity(scale) && (scale < 1e-150 || scale > 1e150)))
+            {
+                scale = 1.0;
+                work = y;
+                return false;
+            }
+            work = new double[y.Length];
+            for (int i = 0; i < y.Length; i++) work[i] = y[i] / scale;
+            return true;
+        }
+
+        /// <summary>把归一化域的平方和回缩到原 y 量纲；真值不可表示（上溢/下溢到 0）→ NaN。</summary>
+        private static double RestoreSquaredScale(double normalized, double scale)
+        {
+            if (normalized == 0.0) return 0.0;
+            double r = normalized * scale * scale;
+            return double.IsNaN(r) || double.IsInfinity(r) || r == 0.0 ? double.NaN : r;
+        }
+
         /// <summary>列 2-范数（maxAbs 归一化平方和，防止 1e154+ 列 Σx² 上溢为 Inf）。</summary>
         private static double StableColumnNorm(Matrix<double> m, int col, int rows)
         {
@@ -223,8 +253,7 @@ namespace ExcelFormulaLabs.Analytics
             {
                 for (int j = 0; j < beta.Count; j++) { beta[j] *= yScale; se[j] *= yScale; }
                 for (int i = 0; i < n; i++) { residuals[i] *= yScale; fitted[i] *= yScale; }
-                sse = sse * yScale * yScale;
-                if (double.IsNaN(sse) || double.IsInfinity(sse)) sse = double.NaN;
+                sse = RestoreSquaredScale(sse, yScale);
             }
 
             return new Dictionary<string, object>
@@ -273,6 +302,7 @@ namespace ExcelFormulaLabs.Analytics
             if (!anyPositive)
                 throw new ArgumentException(
                     "Cannot fit WLS: all weights are zero — the weighted model is undefined.");
+            bool normalizeY = TryNormalizeResponse(y, out double[] yWork, out double yScale);
             var matXw = Matrix<double>.Build.Dense(n, p);
             var vecYw = Vector<double>.Build.Dense(n);
             // 权重归一化（R2-4）：WLS 解/加权 TSS/R² 对 w→c·w 不变，但直接用原始权重的
@@ -287,7 +317,7 @@ namespace ExcelFormulaLabs.Analytics
             {
                 double sw = Math.Sqrt(wN[i]);
                 for (int j = 0; j < p; j++) matXw[i, j] = Xaug[i, j] * sw;
-                vecYw[i] = y[i] * sw;
+                vecYw[i] = yWork[i] * sw;
             }
             var result = FitOLSCore(matXw, vecYw, n, p, "WLS", addIntercept); // Xw already has intercept column
             // Override residuals and fitted_values to ORIGINAL scale (coefficients are
@@ -300,7 +330,7 @@ namespace ExcelFormulaLabs.Analytics
                 double fit = 0;
                 for (int j = 0; j < p; j++) fit += Xaug[i, j] * beta[j];
                 fittedOrig[i] = fit;
-                residualsOrig[i] = y[i] - fit;
+                residualsOrig[i] = yWork[i] - fit;
             }
             result["fitted_values"] = fittedOrig;
             result["residuals"] = residualsOrig;
@@ -308,14 +338,14 @@ namespace ExcelFormulaLabs.Analytics
             // 普通均值——WLS 的加权均值不是 sqrt(w)y 的算术均值。此处按 statsmodels 口径
             // 重算加权 TSS/R²（sse 复用原尺度残差的加权平方和）。
             double wSum = 0, wySum = 0;
-            for (int i = 0; i < n; i++) { wSum += wN[i]; wySum += wN[i] * y[i]; }
+            for (int i = 0; i < n; i++) { wSum += wN[i]; wySum += wN[i] * yWork[i]; }
             double yMeanW = wySum / wSum;
             double sseW = 0, tssW = 0;
             for (int i = 0; i < n; i++)
             {
                 sseW += wN[i] * residualsOrig[i] * residualsOrig[i];
                 // TSS 定义同 FitOLSCore（P0-3）：无截距用非中心化加权 Σw·y²。
-                double dev = addIntercept ? y[i] - yMeanW : y[i];
+                double dev = addIntercept ? yWork[i] - yMeanW : yWork[i];
                 tssW += wN[i] * dev * dev;
             }
             if (double.IsNaN(tssW) || double.IsInfinity(tssW) ||
@@ -330,8 +360,19 @@ namespace ExcelFormulaLabs.Analytics
             double r2W = 1.0 - sseW / tssW;
             // sse 对外契约 = Σw·resid²（原始权重）：归一化域结果乘回 wMax；真值不可表示
             // （wMax=1e308 且 sseW·wMax 溢出）→ NaN 封顶（模块约定）。
-            double sseOut = sseW * wMax;
-            result["sse"] = double.IsInfinity(sseOut) ? double.NaN : sseOut;
+            if (normalizeY)
+            {
+                // 同时回缩 y 量纲（系数/标准误/残差/拟合值 ×scale）与权重（sse ×wMax）。
+                for (int j = 0; j < p; j++) beta[j] *= yScale;
+                var se = (double[])result["standard_errors"];
+                for (int j = 0; j < se.Length; j++) se[j] *= yScale;
+                for (int i = 0; i < n; i++) { fittedOrig[i] *= yScale; residualsOrig[i] *= yScale; }
+            }
+            double sseOut = normalizeY
+                ? StatsCore.Product(new[] { sseW, wMax, yScale, yScale })
+                : sseW * wMax;
+            result["sse"] = double.IsNaN(sseOut) || double.IsInfinity(sseOut)
+                            || (sseW > 0.0 && sseOut == 0.0) ? double.NaN : sseOut;
             result["r_squared"] = r2W;
             result["adj_r_squared"] = 1.0 - (1.0 - r2W) * (n - 1) / (double)(n - p);
             return result;
@@ -371,8 +412,9 @@ namespace ExcelFormulaLabs.Analytics
             int p; double[,] Xaug;
             if (addIntercept) { p = origP + 1; Xaug = PrependIntercept(X); }
             else { p = origP; Xaug = X; }
+            bool normalizeY = TryNormalizeResponse(y, out double[] yWork, out double yScale);
             var matX = Matrix<double>.Build.DenseOfArray(Xaug);
-            var vecY = Vector<double>.Build.Dense(y);
+            var vecY = Vector<double>.Build.Dense(yWork);
             // 用**增广 Thin QR** 而非显式正规方程（X'X+λI）：cond(X'X) = cond(X)²，λ 相对
             // 数据尺度较小时（λ=0 合法）病态矩阵的系数错得离谱但全部有限，NaN/Inf 守卫
             // 形同虚设（静默错误结果）。把惩罚项作为额外的 √λ·I 行拼进设计矩阵后对
@@ -447,11 +489,20 @@ namespace ExcelFormulaLabs.Analytics
                 throw new ArgumentException(
                     "Cannot fit Ridge: total sum of squares is zero (constant response variable y).");
 
+            // r² 在归一化尺度计算；随后回缩 sse/系数/残差到原始 y 量纲。
+            double r2 = 1.0 - sse / tss;
+            if (normalizeY)
+            {
+                for (int j = 0; j < p; j++) beta[j] *= yScale;
+                for (int i = 0; i < n; i++) { residuals[i] *= yScale; fitted[i] *= yScale; }
+                sse = RestoreSquaredScale(sse, yScale);
+            }
+
             return new Dictionary<string, object>
             {
                 ["coefficients"] = beta.ToArray(),
                 ["sse"] = sse,
-                ["r_squared"] = 1.0 - sse / tss,
+                ["r_squared"] = r2,
                 ["residuals"] = residuals.ToArray(),
                 ["fitted_values"] = fitted.ToArray(),
                 ["lambda"] = lambda,

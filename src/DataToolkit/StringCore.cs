@@ -13,12 +13,14 @@ namespace ExcelFormulaLabs.DataToolkit
     /// <summary>String manipulation: encoding, validation, distance, UUID, URL, formatting. Ported from StringUtils.bas.</summary>
     internal static class StringCore
     {
-        private static readonly Regex WhitespaceRx = new(@"\s+", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
-        private static readonly Regex HtmlTagRx = new(@"<[^>]+>", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        private const string WhitespacePattern = @"\s+";
+        private const string HtmlTagPattern = @"<[^>]+>";
+        private const RegexOptions RegexOptionsInvariant = RegexOptions.CultureInvariant;
+        private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
+        private static TimeSpan BudgetedTimeout() => RegexBudget.ClampedTimeout(RegexTimeout);
         // 捕获组必须含负号（-?\d+），且逗号前允许空白（{0 ,-8} 为
         // .NET 合法写法）——否则负对齐宽度经 [^}]* 吞掉、守卫放行，多 spec 叠加可放大到 ~GB 分配。
-        private static readonly Regex AlignmentWidthRx = new(
-            @"\{\d+\s*(?:,\s*(-?\d+))?[^}]*\}", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        private const string AlignmentWidthPattern = @"\{\d+\s*(?:,\s*(-?\d+))?[^}]*\}";
 
         internal static string ReverseString(string t)
         {
@@ -31,8 +33,16 @@ namespace ExcelFormulaLabs.DataToolkit
             elements.Reverse();
             return string.Concat(elements);
         }
-        internal static string NormalizeWhitespace(string t) { t ??= ""; return WhitespaceRx.Replace(t.Trim(), " "); }
-        internal static string StripHtml(string t) { t ??= ""; return HtmlTagRx.Replace(t, ""); }
+        internal static string NormalizeWhitespace(string t)
+        {
+            t ??= "";
+            return Regex.Replace(t.Trim(), WhitespacePattern, " ", RegexOptionsInvariant, BudgetedTimeout());
+        }
+        internal static string StripHtml(string t)
+        {
+            t ??= "";
+            return Regex.Replace(t, HtmlTagPattern, "", RegexOptionsInvariant, BudgetedTimeout());
+        }
         internal static string ToTitleCase(string t) { t ??= ""; return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(t.ToLowerInvariant()); }
         internal static string RemoveChars(string t, string chars) { t ??= ""; chars ??= ""; var set = new System.Collections.Generic.HashSet<char>(chars); var sb = new System.Text.StringBuilder(t.Length); foreach (char c in t) if (!set.Contains(c)) sb.Append(c); return sb.ToString(); }
         internal static string KeepChars(string t, string keep) { t ??= ""; keep ??= ""; var set = new System.Collections.Generic.HashSet<char>(keep); var sb = new StringBuilder(t.Length); foreach (char c in t) if (set.Contains(c)) sb.Append(c); return sb.ToString(); }
@@ -191,7 +201,8 @@ namespace ExcelFormulaLabs.DataToolkit
             // 负宽度 -N 与 N 分配同量级；TryParse 失败 = 宽度超出 long 量级，同样拒绝）。
             // 先剥离转义花括号 {{ / }}（R3-12）：它们是字面量，不是格式项——
             // 否则 "{{0,-200000}}"（.NET 原生输出 11 字符字面量）被误杀成 #VALUE!。
-            foreach (var m in AlignmentWidthRx.Matches(StripEscapedBraces(fmt)).Cast<System.Text.RegularExpressions.Match>())
+            foreach (var m in Regex.Matches(StripEscapedBraces(fmt), AlignmentWidthPattern,
+                         RegexOptionsInvariant, BudgetedTimeout()).Cast<System.Text.RegularExpressions.Match>())
             {
                 var g = m.Groups[1];
                 if (!g.Success) continue;

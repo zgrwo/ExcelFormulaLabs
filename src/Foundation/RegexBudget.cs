@@ -50,6 +50,15 @@ namespace ExcelFormulaLabs.Foundation
                     "possible catastrophic backtracking (ReDoS). Narrow the input range.");
         }
 
+        /// <summary>单次操作有效超时 = min(单次操作上限, 调用级剩余预算)。
+        /// 无 UDF 预算作用域（直接 Core 调用/单测）时等价单次操作上限。</summary>
+        public static TimeSpan ClampedTimeout(TimeSpan perOperation)
+        {
+            ThrowIfExhausted("Regex operation");
+            var remaining = Remaining;
+            return remaining < perOperation ? remaining : perOperation;
+        }
+
         private sealed class Scope : IDisposable
         {
             private bool _done;

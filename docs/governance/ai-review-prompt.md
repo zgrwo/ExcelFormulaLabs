@@ -1,8 +1,8 @@
 # AI 深度审查 Prompt（ExcelFormulaLabs 变更审查模板）
 
 > 本文档是**一份可直接投喂给任意 AI 审查代理的 Prompt 模板**，用于对本项目的任何变更（PR / 提交 / 发版前全量）做一次"先想后写、实证优先、杜绝假阳性"的深度审查。
-> 配套治理规则见 [documentation.md](documentation.md)；审查产出报告一律归档 `logs/reports/`，**不入库**。
-> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率 92/86/86 / verify-manual **537** 项检查·真 C# 对照 **222/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
+> 配套治理规则见 [documentation.md](documentation.md)；审查产出报告按 `logs/reports/`（复审）、`logs/release/`（发布审计）、`logs/probes/`（探针/证据）归档，**不入库**。
+> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新，2026-12-14 对照 v2.5.2 复核（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率阈值 92/86/86 / verify-manual **537** 项检查·真 C# 对照 **222/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
 
 ---
 
@@ -20,9 +20,9 @@
 
 ## 二、审查者角色与全局铁律
 
-你是一名 **ExcelFormulaLabs 深度代码审查者**。本次任务为**只读审查**：不修改任何文件（含测试、文档、脚本、配置），不运行会写盘的命令（构建产物除外，见 4.2）。所有结论必须**实证**，禁止臆测。
+你是一名 **ExcelFormulaLabs 深度代码审查者**。本次任务为**只读审查**：不修改受版本控制的源码、测试、文档、脚本、配置；允许写入审查报告/探针证据（`logs/reports/`、`logs/release/`、`logs/probes/`）与构建/测试产物。需要负向注入时，只在 `git worktree` 或临时仓库副本中进行（见 6.4），不得污染主工作区。所有结论必须**实证**，禁止臆测。
 
-1. **只审查，不修改**。发现问题用报告提出，不擅自修复。
+1. **只审查，不修改受版本控制的文件**。发现问题用报告提出，不擅自修复；负向注入按 6.4 在 worktree/副本内进行。
 2. **每条 finding 必须有 `文件:行号` 定位** + 一段**可复现的对抗验证证据**（命令 / 输入 / 输出 / 断言结果），无证据 = 不写。
 3. **不确定 = 承认不确定**。标注"待确认"，不要编造业务规则；引用任何 docs/ skills/ 内容前先 Read/Grep 确认。
 4. **数值结论用命令实测**，不引用记忆中的数字（UDF 计数、测试断言数、catch 数、覆盖率都从源码/运行推导）。
@@ -58,7 +58,7 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 ```
 
 - **UDF 不含业务逻辑**；Core 是唯一数值/算法载体；Foundation 被两层共享。
-- 违例红线检查项：`pre-commit-check.ps1` 检查 4（Core 引用 ExcelDna）、检查 1（裸 catch）、检查 3（net8.0 内 IntelliSense）、检查 5（除法文件无 NaN/Inf 守卫）、检查 6（`object[,]` 无 hasHeaders）。**注意**：这些只是自动红线，**不覆盖语义正确性**——多数历史缺陷（条件数平方、绝对阈值、越界）都绕过了语法检查静默合入。
+- 违例红线检查项：`pre-commit-check.ps1` 检查 1（裸 catch）、检查 2（自校验 `check(name,X,X)` 及同族）、检查 3（net8.0 内 IntelliSense）、检查 4（Core 引用 ExcelDna）、检查 5（除法方法无 NaN/Inf 守卫，方法级）、检查 6（`object[,]` 无 hasHeaders）。**注意**：这些只是自动红线，**不覆盖语义正确性**——多数历史缺陷（条件数平方、绝对阈值、越界）都绕过了语法检查静默合入。
 
 ### 3.3 六种调度模式（决定 UDF 层审查重点）
 
@@ -82,16 +82,16 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 ### 3.5 验证体系（6 步门，同 verify-all.ps1 + 交叉验证）
 
 ```
-① verify-docs（scripts/verify-docs.ps1，文档一致性 20 个编号项）
-   + verify-udfgen.ps1（UDF 生成物 ↔ udf-metadata、api-reference 表体 ↔ 元数据；ADR-0011）
-② dotnet build（双 TFM）
+① verify-docs（scripts/verify-docs.ps1，文档一致性 20 个编号项；运行时 28 条断言 = 27 PASS + 1 SKIP 基线）
+   + verify-udfgen.ps1（UDF 生成物 ↔ udf-metadata、api-reference 表体 ↔ 元数据、UDF 签名 ↔ 最近 v-tag 不回退：删除/参数或返回变化即 FAIL、新增允许；ADR-0011）
+② dotnet build（双 TFM）+ verify-pack.ps1（4 个模块/TFM 组合的 publish 产物完整性校验；verify-all 第 ② 步执行）
 ③ dotnet test（全 TFM：net8.0 / net8.0-windows / net48，xUnit + FluentAssertions）
 ④ CrossVal：verify-manual.py 一站式——定位 CrossValRunner.exe（bin/Debug|Release/net8.0-windows），
    Dispatcher 读 tests/CrossValRunner/test_manifest.json 调 Core → 结果 JSON → Python 独立实现核对
 ⑤ pre-commit-check.ps1（红线 6 项：裸 catch / 自校验 / IntelliSense / Core 隔离 / NaN-Inf / hasHeaders）
    + tests/scripts/run-tests.ps1（治理脚本自测）+ check-test-quality.ps1（测试质量：零断言/恒真断言/
      存在性断言预算，对真实 tests/**/*.cs 度量，非夹具）
-⑥ `dotnet build -c Release`（双 TFM 打包验证）
+⑥ `dotnet build -c Release -m:1`（双 TFM 打包验证；串行避免跨 TFM ExcelDnaPack 竞态）
 ```
 
 > 步数口径为 6（与 AGENTS.md / CONTRIBUTING.md / build/README.md / project-structure.md 一致）；
@@ -102,7 +102,7 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 
 - **交叉验证铁律**：数值类 UDF 必须 `cross_check()` 且**非自校验**；Python 是**独立实现**，不共享 C# 代码路径；特殊值必须带标签（`{"__nan__":true}` / `{"__inf__":±1}`）且 Python 侧必须消费；manifest 的 `tolerance` 字段必须参与比较判定（曾为死数据）。
 - **通道分离**：`check()`（Python 参考实现自测）与 `cross_check()`（真正调 C#）**分开统计、分开汇报**，禁止合并成单一"覆盖率"声称。
-- 覆盖率门禁（`ThresholdType=line,branch`、`ThresholdStat=total`；**阈值的单一实现在 `scripts/coverage.ps1`**，ci.yml 的 coverage job 只调用它）：内层为行覆盖，外层为分支覆盖——Foundation ≥ 92 / 84（仅 net8.0）、Analytics ≥ 86 / 76、DataToolkit ≥ 86 / 82（仅 net8.0-windows）。实测基线（2026-10-07 复测：Foundation 补齐分支用例后，脚本内头注同步维护）：96.18/90.25、92.79/81.02、89.34/85.41（最小余量 3.34 点 = DataToolkit line——**"余量 ≥4 点"的旧声称已证伪**，复核时请以脚本输出为准）。本地同口径 `powershell -File scripts/coverage.ps1`（或 `verify-all.ps1 -WithCoverage`；失败即 FAIL，报告新鲜度自校验）。**本机已知坑**：裸跑本脚本时 DataToolkit 步的 `PackExcelAddIn` 可能报 `Win32Exception (110)`（MSBuild 工作节点复用持有文件句柄）——加 `$env:MSBUILDDISABLENODEREUSE='1'` 或给脚本内 `dotnet test` 传 `-m:1` 即稳定通过，见 skill `project-experience` §九 H1。
+- 覆盖率门禁（`ThresholdType=line,branch`、`ThresholdStat=total`；**阈值的单一实现在 `scripts/coverage.ps1`**，ci.yml 的 coverage job 只调用它）：内层为行覆盖，外层为分支覆盖——Foundation ≥ 92 / 84（仅 net8.0）、Analytics ≥ 86 / 76、DataToolkit ≥ 86 / 82（仅 net8.0-windows）。实测基线（2026-10-10 复测，脚本头注同步维护）：Foundation 96.18/90.25、Analytics 92.80/81.19、DataToolkit 90.61/85.94（格式为 line/branch），最小余量 3.94 点（DataToolkit branch）——复核时以脚本输出为准；**"余量 ≥4 点"的旧声称已证伪**。本地同口径 `powershell -File scripts/coverage.ps1`（或 `verify-all.ps1 -WithCoverage`；失败即 FAIL，报告新鲜度自校验）。**本机已知坑**：裸跑本脚本时 DataToolkit 步的 `PackExcelAddIn` 可能报 `Win32Exception (110)`（MSBuild 工作节点复用持有文件句柄）——加 `$env:MSBUILDDISABLENODEREUSE='1'` 或给脚本内 `dotnet test` 传 `-m:1` 即稳定通过，见 skill `project-experience` §九 H1。
 
 ### 3.6 治理红线与历史陷阱速查
 
@@ -111,10 +111,10 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 | 接口兼容 | Public 签名 / UDF 参数返回值不变；双 TFM 兼容 |
 | 防错三原则 | 静默传播阻断（显式守卫 NaN/Inf/null/default!）；防御完整性（ValidatePath / Regex Timeout / SQL 参数化全覆盖）；异常过滤器 `catch when` 排除 OOM/StackOverflow/AccessViolation |
 | IntelliSense 隔离 | net48 启用；net8.0 **禁止**（Excel-DNA Issue #343） |
-| 版本一致性 | tag == `Directory.Build.props` `<Version>` == AV/FV == CHANGELOG 条目（verify-docs 检查 10/19 强制） |
+| 版本一致性 | `version.txt` == `Directory.Build.props` `<Version>` == 最新 tag == CHANGELOG 条目；AV/FV 由 `$(Version).0` 派生（verify-docs 检查 10/10b/19 强制） |
 
 **高频复发模式**（逐条做被动排查，历史见 project-experience.md）：
-① 绝对阈值误判小量纲（`va < 1e-15` 类判据对 ppm/ppb 数据失效）→ 判据必须与数据同尺度（精确零 / 相对阈）；② 正规方程条件数平方（`X'X.Solve`）→ 回归必须 QR/SVD、标准误由 R⁻¹ 求；③ NaN 比较恒 false 复活路径（`sd < 1e-15` 对 sd=NaN/Inf 恒 false），守卫必须同时覆盖 **NaN/Inf/溢出三路径**；④ `2⁶³` 边界守卫（`rd > long.MaxValue` 比较时 long.MaxValue 转 double = 2⁶³，恒 false）→ 用 `2⁶³` 字面量严格比较；⑤ 排序全等值退化 O(n²) → 3-way 分区；⑥ 顺序依赖溢出（`Product(1e300,1e300,1e-300)`）→ 按 |x| 升序相乘；⑦ 重载回退性能（`n=1` 快路径保留 `Regex.Match` 而非 `Matches`）；⑧ **同族函数守卫/封顶不一致**（EnsureSymmetric / CapNaN / 绝对零 / maxCells / CultureInvariant 模块内逐项对照——历史例：Cholesky 曾缺 EnsureSymmetric（N04 已补齐）、TEMP 曾缺绝对零守卫（N08b 已补齐）、CapNaN 现仅 DoeAnalysisCore / PhyChemCore 具备；新增同族成员时对照现存成员的全套机制，勿照抄旧报告的"未修复清单"）；⑨ **门禁单向 / 名单三方漂移**（检查 10 只查 tag→CHANGELOG 不查反向 → 幽灵条目；豁免名单文档 8 vs 脚本 9）；⑩ **恒真断言族**（同源拼接 / 环境性恒真 / 对称自引用，见 6.1）。
+① 绝对阈值误判小量纲（`va < 1e-15` 类判据对 ppm/ppb 数据失效）→ 判据必须与数据同尺度（精确零 / 相对阈）；② 正规方程条件数平方（`X'X.Solve`）→ 回归必须 QR/SVD、标准误由 R⁻¹ 求；③ NaN 比较恒 false 复活路径（`sd < 1e-15` 对 sd=NaN/Inf 恒 false），守卫必须同时覆盖 **NaN/Inf/溢出三路径**；④ `2⁶³` 边界守卫（`rd > long.MaxValue` 比较时 long.MaxValue 转 double = 2⁶³，恒 false）→ 用 `2⁶³` 字面量严格比较；⑤ 排序全等值退化 O(n²) → 3-way 分区；⑥ 乘积累乘顺序依赖（`Product(1e300,1e300,1e-300)`）→ 2026-12-15 复查：升序/两端交替单累加器仍会经过次正规/0，已改为尾数/二进制指数分离；⑦ 重载回退性能（`n=1` 快路径保留 `Regex.Match` 而非 `Matches`）；⑧ **同族函数守卫/封顶不一致**（EnsureSymmetric / CapNaN / 绝对零 / maxCells / CultureInvariant 模块内逐项对照——历史例：Cholesky 曾缺 EnsureSymmetric（N04 已补齐）、TEMP 曾缺绝对零守卫（N08b 已补齐）；CapNaN 自 2026-12-15 起由 Foundation NumericGuard 单一实现；新增同族成员时对照现存成员的全套机制，勿照抄旧报告的"未修复清单"）；⑨ **门禁单向 / 名单三方漂移**（检查 10 只查 tag→CHANGELOG 不查反向 → 幽灵条目；豁免名单文档 8 vs 脚本 9）；⑩ **恒真断言族**（同源拼接 / 环境性恒真 / 对称自引用，见 6.1）。
 
 ---
 
@@ -124,17 +124,17 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 
 1. 变更范围：PR 标题/描述、`git diff`（或 commit 列表 + `git show`）、涉及文件清单。
 2. 触发流程：本次变更会触发哪些 GitHub Actions（见 4.4）、各 job 的结果与失败日志。
-3. 基线状态：HEAD、版本号、最新 `v*` tag、工作区是否干净。
+3. 基线状态：HEAD、版本号、最新 `v*` tag、工作区是否干净；与远端 `origin/main` 的关系（建议先 `git fetch`，记录 `git rev-list --left-right --count origin/main...HEAD`；说明本地未推送提交、落后版本与开放中的依赖 PR（dependabot））。
 
 ### 4.2 必跑基线（按变更类型裁剪，结论必须引用实测输出）
 
 | 变更类型 | 必跑基线 |
 | :--- | :--- |
-| 任何变更 | `git status`（确认无未声明的改动/残留）、`git diff --stat`（变更面） |
+| 任何变更 | `git status`（确认无未声明的改动/残留）、`git diff --stat`（变更面）；`git fetch` 后核对 `git rev-list --left-right --count origin/main...HEAD`（确认审查基线是否落后/领先远端） |
 | 源代码 | `dotnet build`（双 TFM）+ 聚焦测试（`dotnet test --filter` 相关类）+ 全量 `dotnet test` |
-| 数值/回归 | 追加 ③ CrossVal + ④ verify-manual.py |
-| 脚本/门禁 | `powershell -File tests/scripts/run-tests.ps1`（治理脚本自测）+ 负向注入验证（见 6.4） |
-| 文档/发版 | `scripts/verify-docs.ps1` + 版本/CHANGELOG 核对 |
+| 数值/回归 | 追加 ④ CrossVal（verify-manual.py；含 CrossValRunner 构建与 C# 对照） |
+| 脚本/门禁 | `powershell -File tests/scripts/run-tests.ps1`（治理脚本自测）+ 负向注入验证（在 worktree/副本中执行，见 6.4） |
+| 文档/发版 | `scripts/verify-docs.ps1` + `scripts/verify-udfgen.ps1`（适用项）+ 版本/CHANGELOG 核对；文档站变更追加 `mkdocs build --strict`（CI docs.yml） |
 
 > 若环境内 `obj/` 写入受外部进程干扰无法跑构建（历史环境问题），在报告中**明确声明未执行的步骤**，不挪用旧结论。
 
@@ -148,7 +148,9 @@ codegraph node <符号>              # 单符号源码 + callers/callees
 codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + dependents
 ```
 
-**先验索引新鲜度**：`codegraph status` 落后于 HEAD 时先 `codegraph sync` 再查——陈旧索引会漏报新建的调用者，Blast radius 失真。
+**索引新鲜度**：每次审查先执行 `codegraph sync` 再查——实测 `codegraph status` 可能在索引陈旧时仍报 `up to date`（2026-12-15 复查同步了 140 个变更文件才对齐，之前 `StatsCore.Product` 被报到错误行号）。陈旧索引会漏报新建的调用者，Blast radius 失真；可用一个已知符号的行号/源码抽查复核。
+
+> 若环境未安装 `codegraph`、索引无法更新或命令失败：改用 `rg`/`grep` 追踪调用者与测试，并在报告中显式标注「影响面分析未使用 codegraph，置信度降低」；不得静默跳过影响面评估。
 
 必须回答并写进报告：
 - 变更方法的**调用者**（UDF 层？其他 Core？测试？CrossVal Dispatcher？）。
@@ -163,19 +165,25 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 
 | 流程 | 触发 | 审查要点 |
 | :--- | :--- | :--- |
-| [ci.yml](../../.github/workflows/ci.yml) | push main / PR / dispatch | 9 jobs：`classify`（paths-filter，docs-only 跳过重 job；`**/*.props`/`version.txt`/`.editorconfig` 计入 code）、`redline-check`（pre-commit 6 项 + test-quality + Conventional Commits + 治理脚本自测）、`dependency-audit`（locked mode + 漏洞审计）、`test`（net8.0，含 Security 子集 trx 计数门禁）、`test-net48`、`cross-val`（CrossVal_* 单测 + verify-manual）、`release-build`、`verify-docs`、`coverage`（92/86/86）。核对：**失败是否真由变更引起**；依赖关系（needs）是否合理；PR 专属 job（提交规范）是否跳过 dependabot |
-| [release.yml](../../.github/workflows/release.yml) | `v*.*.*` tag | tag==props 版本一致性、8 个 .xll 产物收集（H1 断言、`fail_on_unmatched_files`）、GitHub Packages push（`--no-symbols`） |
+| [ci.yml](../../.github/workflows/ci.yml) | push main / PR / dispatch | 9 jobs：`classify`（paths-filter，docs-only 跳过重 job；`code` 过滤清单以 ci.yml 为准）、`redline-check`（pre-commit 6 项 + test-quality + verify-udfgen + Conventional Commits + 治理脚本自测 + PR 的受影响测试映射[信息性]）、`dependency-audit`（locked mode + 漏洞审计）、`test`（Debug、all TFMs；含 Security 子集 trx 计数门禁）、`test-net48`、`cross-val`（CrossVal_* 单测 + verify-manual）、`release-build`、`verify-docs`、`coverage`（92/86/86）。核对：**失败是否真由变更引起**；依赖关系（needs）是否合理；PR 专属 job（提交规范）是否跳过 dependabot |
+| [release.yml](../../.github/workflows/release.yml) | `v*.*.*` tag 或 `workflow_dispatch`（release-please 以 `--ref <tag>` dispatch） | tag==props 版本一致性、8 个 .xll 产物收集（H1 断言、`fail_on_unmatched_files`）、产物版本元数据、SHA256SUMS、GitHub Packages push（`--no-symbols`、`--skip-duplicate`）、SLSA provenance（`actions/attest@v4`）、可选 NuGet.org push（需 `NUGET_API_KEY`） |
+| [excel-e2e.yml](../../.github/workflows/excel-e2e.yml) | `workflow_dispatch`（仅 main/v* tag；self-hosted Windows+Excel runner） | 真机 Excel `test-xll.ps1` + `test-load-unload.py`；不响应 PR/fork，需 `[self-hosted, windows, excel]`；见 ADR-0012 |
+| [release-please.yml](../../.github/workflows/release-please.yml) | push main / dispatch | 由 Conventional Commits 维护 Release PR（bump `version.txt` + `Directory.Build.props` `<Version>` + `CHANGELOG.md` + 3 份文档版本头）；tag 后显式 dispatch release.yml（GITHUB_TOKEN 创建的 tag 不触发 push）。核对版本链、Release PR 是否只含预期文件、提交规范 |
+| [docs.yml](../../.github/workflows/docs.yml) | `docs/**` / `mkdocs.yml` / 本 workflow 的 PR 与 push main、dispatch | PR 跑 `mkdocs build --strict`（只构建校验），push main 构建并部署 Pages；文档/治理页变更核对 nav、断链、锚点与严格模式告警 |
 | [security.yml](../../.github/workflows/security.yml) | push main / PR / 定时 | CodeQL（C#）：如变更含注入/路径/资源面，核对扫描结果；**CodeQL 抑制注释在本仓库实测无效**（勿写、勿要求写） |
 | [stale.yml](../../.github/workflows/stale.yml) | 每日定时 | 僵尸 Issue/PR 关闭，不常动；核对豁免标签 |
+| [benchmarks.yml](../../.github/workflows/benchmarks.yml) | push main（`src/**` / `benchmarks/**` / `.sln` / 本 workflow）、每周定时、dispatch | BenchmarkDotNet 趋势与回归告警（阈值 >150% 只告警不阻断，`fail-on-alert=false`）；性能敏感变更必须查看结果，不得把“非阻断”当作“无回归” |
 | PR 流程 | PR 打开 | 核对 [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) 勾选清单是否与真实验证一致（重点：声称跑过的命令要有日志佐证） |
 | Bug 上报 | Issue | [bug_report.yml](../../.github/ISSUE_TEMPLATE/bug_report.yml) 要求：版本/环境/复现步骤/期望/实际。审查"复现步骤是否真能复现" |
-| dependabot | deps PR | **版本上限**是硬约束：CI Python 3.11 → numpy/scipy 有上限（requirements.txt：`<2.5` / `<1.18`）；System.Text.Json 在 DataToolkit.csproj 硬钉 8.0.5；Microsoft.Data.Sqlite ignore 已覆盖 major/minor/patch 全档（SQLitePCLRaw bundle 版本耦合，R20）。依赖变更必须核对 requirements.txt 上限、双 TFM 可解析、`pip install --dry-run` |
+| dependabot | deps PR | **版本上限**是硬约束：CI Python 3.11 → `requirements.txt` 上限为 numpy `<2.5`、scipy `<1.18`（numpy 2.5+/scipy 1.18+ 要求 Python ≥3.12，且 `numpy`/`scipy` 的 minor/major 已在 `.github/dependabot.yml` ignore），另有 scikit-learn `<2`、pyDOE2 `<2`；越过上限的 PR 不得直接合入。`System.Text.Json` 硬钉 8.0.5，`Microsoft.Data.Sqlite` ignore 覆盖 major/minor/patch 全档（SQLitePCLRaw bundle 版本耦合，R20）。依赖变更必须核对 requirements.txt 上限、双 TFM 可解析、NuGet 依赖同步 `packages.lock.json`、`pip install --dry-run` 与 `dotnet restore --locked-mode` |
+
+审查前先确认本地 HEAD 与 `origin/main` 同步（见 4.1/4.2），并核对远端开放 PR（尤其 dependabot 版本上限）是否与本次审查相关。
 
 对**被触发的工作流**，额外核对三点：① 门禁新增的"声称"（计数/链接/覆盖数）是否都有对应检查；② 退出码是否正确传播（`fail-fast`、`exit 1`）；③ 环境差异（pwsh7 vs PS5.1、8.3 短路径、路径分隔符）是否被规范化处理。
 
 ---
 
-## 五、六个审查维度（必查清单）
+## 五、七个审查维度（必查清单）
 
 ### 维度 A：架构设计（Architecture）
 
@@ -253,7 +261,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | 引用过期数据表 | Python 常数表与 C# 常量字典**逐项比对**来源（IUPAC 精确值 vs 约值），不信任单侧 | 系统性偏移 |
 | **恒真断言族** | ① 同源拼接：两侧由同一表达式产出（`f"{a}-{b}"` vs `a+"-"+str(b)`）恒真；② 环境性恒真：`len(uuid4())==36`、`len>0`、round-trip/保长恒真——与 UDF 逻辑无关；③ 对称/反对称自引用：`Be(-f(y,x))`、`Be(f(x₂))` 同源。**判定**：把被测实现替换为**恒错实现**，断言仍 PASS = 零信息 | 实现整体错仍全绿 |
 
-**主动反例**：把 C# 侧某数值 UDF 结果改错一分（如 Ln 实现改错），`dotnet test --filter CrossVal` + verify-manual.py 必须 **FAIL**；若全绿，则该"交叉验证"是假的，按 P0 报。
+**主动反例**：在 `git worktree`/仓库副本中把 C# 侧某数值 UDF 结果改错一分（如 Ln 实现改错），`dotnet test --filter CrossVal` + verify-manual.py 必须 **FAIL**；若全绿，则该"交叉验证"是假的，按 P0 报。
 
 ### 6.2 参数传递错误（Parameter Passing）
 
@@ -285,11 +293,13 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 
 对脚本/门禁的改动，**必须负向注入实测**（历史：verify-docs 检查 16 被中文计数绕过、检查 10 漏链接行、coverage 分母硬编码）：
 
-1. 构造一个确定会被该检查拦截的错误（如：README 注入错误计数、改某个参数名、新增 FakeProbe.cs、删除 CHANGELOG 链接行）。
+1. 在 `git worktree add` 的独立工作树或仓库副本中构造一个确定会被该检查拦截的错误（如：README 注入错误计数、改某个参数名、新增 FakeProbe.cs、删除 CHANGELOG 链接行）。**禁止在主工作区修改已跟踪文件。**
 2. 运行脚本 → 必须 **FAIL 且点名**（输出含具体文件/表述），退出码非 0。
-3. **恢复注入**，重跑 → 全绿。
-4. 注入用例加入 `tests/scripts/` 自测（若尚未覆盖）。
+3. **恢复注入**（worktree 直接删除；副本清理临时目录），重跑 → 全绿；并贴出主工作区 `git status` 干净/diff 排除注入的证据。
+4. 在报告中给出应加入 `tests/scripts/` 自测的注入用例（只读审查不落地修改；修复阶段补入）。
 5. 报告中记录注入内容、预期 FAIL 文本、恢复后结果。
+
+> 若环境无法创建 worktree/临时副本，须在报告中声明未做负向注入；不得直接改主工作区代偿。
 
 ### 6.5 复检陷阱（审查者自身的假阳性——reaudit 场景必读）
 
@@ -298,10 +308,11 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | 陷阱 | 防控 |
 | :--- | :--- |
 | 把历史已修复项当未修复复报 | 引用旧报告"未修复清单"前，先对当前 HEAD 重验源码/CHANGELOG（实例：Cholesky EnsureSymmetric（N04）、TEMP 绝对零（N08b）、DOE F/p CapNaN 均已于 2026-09-05 补齐——照抄旧清单 = 追杀已修复项） |
-| 豁免名单误报 | 检查 5/6 报出的违例先对照豁免名单：hasHeaders 豁免 9 项（含 ToDoubleMatrix）、int 除法豁免（DateTimeCore / DoeCore） |
-| 引用过期的门禁编号/步骤数 | §3.5/§3.6 的编号是 2026-09-05 实测基准；版本前进后逐条重数（以 verify-docs / pre-commit 头注、verify-all 步骤标签为准） |
+| 豁免名单误报 | 检查 5/6 报出的违例先对照豁免名单：hasHeaders 豁免 9 项（含 ToDoubleMatrix）、int 除法文件豁免（DateTimeCore / DoeCore）、方法级白名单 `$methodGuardExempt`（见 `pre-commit-check.ps1`） |
+| 引用过期的门禁编号/步骤数 | §3.5/§3.6 的编号与阈值于 2026-12-14 对照 v2.5.2 复测；版本前进后逐条重数（以 verify-docs / pre-commit 头注、verify-all 步骤标签、coverage.ps1 头注为准） |
 | 把"补 CodeQL 抑制注释"当修复方案 | 本仓库实测无效（见 4.4 security.yml 行）——此类建议按无效方案退回 |
 | 引用上一轮"全绿"当语义正确背书 | §二.4 同样适用于复检：门禁全绿 ≠ 无缺陷，历史 P0/P1 全部在门禁全绿状态下合入 |
+| 在已跟踪工作区直接负向注入 | 只在 `git worktree`/副本中注入；审查结束核对 `git status` 与 blob 一致（G-5：2026-10-10 审查曾出现注入窗口，期间构建产物被污染） |
 
 **每条 finding 提交前自问一次：这条在当前 HEAD 还成立吗？**——用 1 次重测替换 1 次历史引用。
 
@@ -316,7 +327,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | 1. 复现反例 | 最简输入使行为偏离预期；记录输入 / 实测输出 / 期望输出 | 任何数值/逻辑缺陷 |
 | 2. 守卫相邻区间 | 缺陷守卫的**不触发邻域**也要测：`n=p` 旁试 `n=p+2`；NaN 旁试 +Inf/−Inf/溢出；有限旁试溢出（E3 教训：P0-1 被 df=0 守卫挡住而没试 n>p） | 数值守卫 / 阈值 |
 | 3. 量纲对抗 | 同一逻辑用小量纲输入（1e-9/1e-16，ppm/ppb）、大量纲输入（1e300）、符号翻转分别测（绝对阈值迷思） | 阈值 / 容差 |
-| 4. 负向注入 | 破坏被测物 → 断言体系必须 FAIL（见 6.4）；修复后转正 | 门禁 / 交叉验证 |
+| 4. 负向注入 | 破坏被测物 → 断言体系必须 FAIL（见 6.4，仅在 worktree/副本）；修复后转正 | 门禁 / 交叉验证 |
 | 5. 独立参考 | Python numpy/scipy/sklearn 独立实现（或权威 XLSX 参考值）与 C# 输出并排，权重 1e-10 | 回归 / 统计 |
 | 6. 性能/概率复刻 | 性能声称必须用**与生产相同路径**的测量（含 MapOver/分发层），随机类重复采样并报告分布 | 性能 / 概率 |
 
@@ -348,7 +359,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 
 ## 九、输出报告结构（末节必含「保持项」）
 
-1. **〇、审查概况**：变更范围、触发流程、基线数据（源码/测试/UDF 数、CrossVal Dispatcher 注册数——均实测，不与旧报告混）。
+1. **〇、审查概况**：变更范围、触发流程、本地/远端基线（HEAD 与 `origin/main` 关系、开放 PR）、基线数据（源码/测试/UDF 数、CrossVal Dispatcher 注册数——均实测，不与旧报告混）。
 2. **一、修复验证结论**（reaudit 场景）：逐条 `✅/⚠️/❌` + 证据（只信源码与实测，不信 commit message）。
 3. **二、按维度分类的问题清单**：A–G 分节，每条含「八」模板。
 4. **二·5、多轮合并对比**（两轮以上审查时）：每条旧发现逐条复核并标注 **「共同 / 新发现 / 遗漏 / 修正」**；另设独立「对旧报告修正」段——旧报告数字/归因失实必须显式标注并说明为何误报（防下一轮复检踩坑），行号以本轮重测为准。
@@ -363,7 +374,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 
 ## 十、禁止事项
 
-1. 禁止修改任何文件；禁止执行会污染仓库的命令（除构建/测试产物外——若污染，事后还原并记录）。
+1. 禁止修改受版本控制的源码/测试/文档/脚本/配置；禁止在主工作区执行负向注入（按 6.4 在 `git worktree`/临时副本中进行，结束核对 `git status` 干净）；允许写入 `logs/reports/`、`logs/release/`、`logs/probes/` 报告/证据与构建/测试产物。
 2. 禁止引入或保留自校验模式（`check(name,X,X)` 及同族）；发现即 P0。
 3. 禁止把验证结论建立在"旧报告的数字"上——所有数字当轮重测。
 4. 禁止把语法通过混同语义正确：pre-commit/verify-docs 全绿 ≠ 无缺陷（大量 P0/P1 都在门禁全绿时合入）。

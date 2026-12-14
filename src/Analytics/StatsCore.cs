@@ -256,35 +256,69 @@ namespace ExcelFormulaLabs.Analytics
         /// <summary>
         /// Product of array elements. NaN/Inf input is guarded upstream by <see cref="AnalyticsHelpers.PrepV"/>.
         /// 不可表示的乘积（上溢 ±Inf / 下溢为 0）一律封顶 NaN——与 <c>CapNaN</c> 及 <see cref="Sum"/> 同口径。
-        /// 乘法顺序：按 |x| 升序后**由两端交替乘入**（最小配最大），使运行积始终贴近几何均值，
-        /// 同时规避中间下溢与中间上溢。历史缺陷（2026-10-10 审查 D-1）：仅排序后顺序相乘会把两个
-        /// 最小量级因子排成相邻，Product(1e300,1e-300,1e-300) 的中间积 1e-600 下溢为 0 并被后续
-        /// 因子吸收 → 静默返回 0，而真值 1e-300 完全可表示；同一排序对上溢侧
-        /// Product(1e300,1e300,1e-300)=1e300 却是有效的（两端交替对两侧同时成立）。
+        /// 使用尾数/二进制指数分离累乘：任何中间积都不会溢出或落入次正规区间，
+        /// 因此可表示的结果不会因乘法顺序被误判为不可表示（2026-12-15 复查 F-1；
+        /// 旧的两端交替单累加器在 8 因子混合量纲下仍会下溢/失精）。
         /// </summary>
         internal static double Product(double[] d)
         {
             if (d.Length == 0) return 1.0;
-            // 真零因子 → 精确 0（与符号、与其余因子无关）；同时统计负号数。
+            // 真零因子 → 精确 0（与符号、与其余因子无关）；先扫零，保持既有“0 优先”语义。
+            foreach (double x in d)
+                if (x == 0.0) return 0.0;
+
             int negatives = 0;
+            double mantissa = 1.0;
+            long exponent = 0;
             foreach (double x in d)
             {
-                if (x == 0.0) return 0.0;
+                if (double.IsNaN(x) || double.IsInfinity(x)) return double.NaN;
                 if (x < 0.0) negatives++;
+                double m = DecomposeMagnitude(Math.Abs(x), out int e);
+                mantissa *= m;
+                // 两个 [1,2) 尾数之积落在 [1,4)；每步归一化使尾数始终保持 [1,2)，
+                // 指数单独累计，避免中间乘积上溢/进入次正规区间。
+                while (mantissa >= 2.0) { mantissa *= 0.5; exponent++; }
+                exponent += e;
             }
-            var mags = d.Select(Math.Abs).OrderBy(v => v).ToArray();
-            double r = mags[0];
-            int lo = 1, hi = mags.Length - 1;
-            bool takeHigh = true;
-            while (lo <= hi)
+            double magnitude = ScaleByBinaryExponent(mantissa, exponent);
+            if (double.IsNaN(magnitude) || double.IsInfinity(magnitude)) return double.NaN;
+            return negatives % 2 == 0 ? magnitude : -magnitude;
+        }
+
+        /// <summary>把有限正数拆为 m·2^e，m∈[1,2)；次正规数先放大 2^54 再拆（无精度损失）。</summary>
+        private static double DecomposeMagnitude(double a, out int exponent)
+        {
+            int adjust = 0;
+            if (a < 2.2250738585072014e-308) // 小于最小 normal（2^-1022）→ 次正规
             {
-                if (takeHigh) { r *= mags[hi]; hi--; }
-                else { r *= mags[lo]; lo++; }
-                takeHigh = !takeHigh;
-                // 无零因子（已提前返回），故 r == 0 只可能来自下溢 → 真值不可表示。
-                if (double.IsInfinity(r) || r == 0.0) return double.NaN;
+                a *= 18014398509481984.0; // 2^54
+                adjust = -54;
             }
-            return negatives % 2 == 0 ? r : -r;
+            long bits = BitConverter.DoubleToInt64Bits(a);
+            int rawExp = (int)((bits >> 52) & 0x7FF);
+            long frac = bits & 0x000FFFFFFFFFFFFFL;
+            exponent = rawExp - 1023 + adjust;
+            return BitConverter.Int64BitsToDouble(frac | (0x3FFL << 52));
+        }
+
+        /// <summary>m∈[1,2) 乘 2^exponent；真上溢/下溢到 0 返回 NaN（模块“不可表示”约定）。</summary>
+        private static double ScaleByBinaryExponent(double mantissa, long exponent)
+        {
+            if (exponent > 1023) return double.NaN;
+            if (exponent >= -1022)
+            {
+                long bits = BitConverter.DoubleToInt64Bits(mantissa);
+                long frac = bits & 0x000FFFFFFFFFFFFFL;
+                return BitConverter.Int64BitsToDouble(frac | ((exponent + 1023) << 52));
+            }
+            if (exponent < -1075) return double.NaN;
+            // 次正规结果（exponent ∈ [-1075,-1023]）：先缩放到正常数，再乘 min normal=2^-1022；
+            // 由 CLR 做一次最近偶数舍入，能正确决定是否进位到最小次正规数 2^-1074。
+            double scale = BitConverter.Int64BitsToDouble((exponent + 2045) << 52);
+            double minNormal = BitConverter.Int64BitsToDouble(0x0010000000000000L);
+            double result = mantissa * scale * minNormal;
+            return result == 0.0 ? double.NaN : result;
         }
 
         /// <summary>Sign of a numeric value. NaN → 0 (explicit guard; Math.Sign would throw for NaN).

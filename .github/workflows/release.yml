@@ -121,6 +121,10 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # SLSA build provenance（actions/attest@v4）：OIDC + attestation 写入 + artifact metadata
+      id-token: write
+      attestations: write
+      artifact-metadata: write
 
     steps:
       - name: Checkout
@@ -234,6 +238,15 @@ jobs:
       - name: Pack NuGet (Foundation)
         run: dotnet pack src/Foundation/Foundation.csproj -c Release --no-build -o artifacts/nupkg
 
+      - name: Attest build provenance (SLSA)
+        # 2026-12-15：为发布资产生成可验证的 SLSA provenance；公开仓库可用
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            artifacts/*.xll
+            artifacts/SHA256SUMS.txt
+            artifacts/nupkg/*.nupkg
+
       - name: Push to GitHub Packages
         shell: pwsh
         run: |
@@ -256,6 +269,29 @@ jobs:
           }
           if ($failed.Count -gt 0) {
             Write-Error ("nuget push failed for: " + ($failed -join ', '))
+            exit 1
+          }
+
+      - name: Push to NuGet.org (optional; requires NUGET_API_KEY secret)
+        # 2026-12-15：默认只发 GitHub Packages；配置 NUGET_API_KEY secret 后同时发布 NuGet.org。
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:NUGET_API_KEY)) {
+            Write-Host "NUGET_API_KEY secret is not configured - skipping NuGet.org publish."
+            exit 0
+          }
+          $ErrorActionPreference = 'Stop'
+          $pkgs = @(Get-ChildItem "artifacts/nupkg/*.nupkg" -ErrorAction Stop)
+          if ($pkgs.Count -lt 1) { Write-Error "[NuGet.org] no .nupkg produced"; exit 1 }
+          $failed = @()
+          foreach ($p in $pkgs) {
+            dotnet nuget push $p.FullName --source "https://api.nuget.org/v3/index.json" --api-key $env:NUGET_API_KEY --skip-duplicate --no-symbols
+            if ($LASTEXITCODE -ne 0) { $failed += $p.Name }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Error ("[NuGet.org] push failed for: " + ($failed -join ', '))
             exit 1
           }
 

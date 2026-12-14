@@ -76,7 +76,7 @@ function Check-Skip {
 # **整个门禁中止**（docs/plans 下含示例字面量的文档即曾触发），故一并转半角。
 function Get-CountScanText {
     param([string]$Text)
-    $s = $Text -replace '\*\*', '' -replace '`', '' -replace '_', '' -replace '~~', ''
+    $s = $Text -replace '\*', '' -replace '`', '' -replace '_', '' -replace '~~', ''
     # 量词的括注形态（`999（个）UDF`）折成直述形态；数字与量词之间紧跟的 `+`/`＋`（`999+ 个 UDF`）
     # 去掉。两条都带 (?=…) 前置约束，**只在计数上下文**生效——否则 `1+2` 这类正文算式会被改写。
     $s = $s -replace '[（(]\s*个\s*[）)](?=\s*UDF)', '个'

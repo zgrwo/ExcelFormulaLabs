@@ -19,7 +19,7 @@ namespace ExcelFormulaLabs.DataToolkit
             => OutputWrapper.WrapError(() => ElementWiseMapper.MapOver<string,string>(t,StringCore.ReverseString));
 
         [ExcelFunction(Name = "STR.NORMWS", Description = "Normalize whitespace: trim and collapse multiple spaces to single", Category = "String")] public static object UDF_STR_NWS([ExcelArgument(Name = "text", Description = "The text string to process")] object t)
-            => OutputWrapper.WrapError(() => ElementWiseMapper.MapOver<string,string>(t,StringCore.NormalizeWhitespace));
+            => OutputWrapper.WrapError(() => {using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,string>(t,StringCore.NormalizeWhitespace);});
 
         [ExcelFunction(Name = "STR.TITLE", Description = "Convert string to title case (capitalize first letter of each word)", Category = "String")] public static object UDF_STR_TITLE([ExcelArgument(Name = "text", Description = "The text string to process")] object t)
             => OutputWrapper.WrapError(() => ElementWiseMapper.MapOver<string,string>(t,StringCore.ToTitleCase));
@@ -112,10 +112,10 @@ namespace ExcelFormulaLabs.DataToolkit
             => OutputWrapper.WrapError(() => ElementWiseMapper.MapOverMulti<string,string,string>(BlankAsEmpty(p),BlankAsEmpty(fb),(a,b)=>StringCore.Coalesce(a,b)));
 
         [ExcelFunction(Name = "STR.FORMAT", Description = "Format a value using .NET format string (e.g. '0.00', 'yyyy-MM-dd')", Category = "String")] public static object UDF_STR_FMT([ExcelArgument(Name = "value", Description = "The value to fill or format")] object v, [ExcelArgument(Name = "format_text", Description = "A .NET format string, e.g. 0.00 or yyyy-MM-dd")] object fmt)
-            => OutputWrapper.WrapError(() => ElementWiseMapper.MapOverMulti<object,string,string>(v,fmt,(a,b)=>StringCore.FormatValue(a,b)));
+            => OutputWrapper.WrapError(() => {using (RegexBudget.Begin()) return ElementWiseMapper.MapOverMulti<object,string,string>(v,fmt,(a,b)=>StringCore.FormatValue(a,b));});
 
         [ExcelFunction(Name = "STR.STRIPHTML", Description = "Strip HTML tags from a string, leaving only text content", Category = "String")] public static object UDF_STR_SHTML([ExcelArgument(Name = "text", Description = "The text string to process")] object t)
-            => OutputWrapper.WrapError(() => ElementWiseMapper.MapOver<string,string>(t,StringCore.StripHtml));
+            => OutputWrapper.WrapError(() => {using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,string>(t,StringCore.StripHtml);});
 
     }
 }

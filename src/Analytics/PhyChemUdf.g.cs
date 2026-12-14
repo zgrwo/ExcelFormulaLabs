@@ -15,7 +15,7 @@ namespace ExcelFormulaLabs.Analytics
     public static partial class PhyChemUdf
     {
         [ExcelFunction(Name = "PHYCHEM.MOLWT", Description = "Molecular weight from chemical formula (e.g. 'H2SO4')", Category = "Physical Chemistry")] public static object UDF_PC_MOLWT([ExcelArgument(Name = "formula_text", Description = "A chemical formula, e.g. H2SO4 or Fe4[Fe(CN)6]3")] object f)
-            => OutputWrapper.WrapError(() => ElementWiseMapper.MapOver<string,double>(f,PhyChemCore.MolecularWeight));
+            => OutputWrapper.WrapError(() => {using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,double>(f,PhyChemCore.MolecularWeight);});
 
         [ExcelFunction(Name = "PHYCHEM.TEMP", Description = "Convert temperature between units: C, F, K", Category = "Physical Chemistry")] public static object UDF_PC_TEMP([ExcelArgument(Name = "number", Description = "A numeric value or array of numbers")] object v, [ExcelArgument(Name = "from_unit", Description = "Source temperature unit: C, F, or K")] object from, [ExcelArgument(Name = "to_unit", Description = "Target temperature unit: C, F, or K")] object to)
             => OutputWrapper.WrapError(() => {var f=S(from);var t=S(to);return ElementWiseMapper.MapOver<double,double>(v,d=>PhyChemCore.ConvertTemperature(d,f,t));});

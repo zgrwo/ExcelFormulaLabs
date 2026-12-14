@@ -194,6 +194,12 @@ git config core.hooksPath scripts/git-hooks
 > **紧急手工发版**：bump `version.txt` 与 `src/Directory.Build.props` 的 `<Version>` + 更新 CHANGELOG + 3 份文档版本头 → 提交 →
 > `git tag vX.Y.Z && git push origin vX.Y.Z`（tag 触发 release.yml 同流程）。
 > 发布前本地运行 `scripts/verify-all.ps1`（6 步门）+ `scripts/verify-docs.ps1` 确认全绿。
+>
+> **发布信任与真机 E2E（2026-12-15）**：配置 `NUGET_API_KEY` secret 后 release.yml 会同时把
+> Foundation 包发到 NuGet.org（未配置时跳过，只发 GitHub Packages）；发布资产带 `actions/attest@v4`
+> 生成的 SLSA provenance（可用 `gh attestation verify <file> --repo zgrwo/ExcelFormulaLabs` 校验）。
+> 具备桌面版 Excel 的 `[self-hosted, windows, excel]` runner 可手工触发 `Excel COM E2E (self-hosted)`
+> 工作流；未配置 runner 时仍按 ADR-0012 要求执行发版前手工 E2E。
 > **前置设置**：仓库 Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" 必须启用
 > （GITHUB_TOKEN 创建 Release PR 所需，2026-09-23 已启用）。
 

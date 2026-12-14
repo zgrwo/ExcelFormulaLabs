@@ -42,7 +42,7 @@
      "pname": "t"
     }
    ],
-   "expr": "ElementWiseMapper.MapOver<string,string>(t,StringCore.NormalizeWhitespace)",
+   "expr": "{using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,string>(t,StringCore.NormalizeWhitespace);}",
    "generated": true,
    "returns": "string",
    "doc": "规范化空白：去首尾空格，合并连续空格为单个",
@@ -840,7 +840,7 @@
      "pname": "fmt"
     }
    ],
-   "expr": "ElementWiseMapper.MapOverMulti<object,string,string>(v,fmt,(a,b)=>StringCore.FormatValue(a,b))",
+   "expr": "{using (RegexBudget.Begin()) return ElementWiseMapper.MapOverMulti<object,string,string>(v,fmt,(a,b)=>StringCore.FormatValue(a,b));}",
    "generated": true,
    "returns": "string",
    "doc": "按 .NET 格式字符串格式化。如 `\"0.00\"`, `\"yyyy-MM-dd\"`。对标 Excel TEXT",
@@ -859,7 +859,7 @@
      "pname": "t"
     }
    ],
-   "expr": "ElementWiseMapper.MapOver<string,string>(t,StringCore.StripHtml)",
+   "expr": "{using (RegexBudget.Begin()) return ElementWiseMapper.MapOver<string,string>(t,StringCore.StripHtml);}",
    "generated": true,
    "returns": "string",
    "doc": "去除 HTML 标签，仅保留文本",

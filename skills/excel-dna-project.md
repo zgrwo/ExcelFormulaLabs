@@ -158,7 +158,8 @@ WrapError 只捕获**异常**，不捕获 NaN/Inf/null/default!。依赖 IEEE 75
 double r2 = 1.0 - sse / tss;
 
 // ✅ 显式 guard → 抛异常 → WrapError → #VALUE!
-if (Math.Abs(tss) < 1e-15)
+// 平方和是非负量，用精确零判据；禁止绝对阈值 Math.Abs(tss) < 1e-15（P1-5 教训）。
+if (tss == 0)
     throw new ArgumentException("Total sum of squares is zero.");
 double r2 = 1.0 - sse / tss;
 ```

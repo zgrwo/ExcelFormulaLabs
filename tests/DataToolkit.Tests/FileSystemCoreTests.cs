@@ -294,6 +294,24 @@ namespace ExcelFormulaLabs.DataToolkit.Tests
             try { var a = () => FileSystemCore.ReadTextFile(@"..\..\outside.txt"); a.Should().Throw<UnauthorizedAccessException>(); }
             finally { FileSystemCore.ResetForTesting(); }
         }
+
+        [Fact]
+        public void Sandbox_rejects_dot_segment_with_trailing_space_or_dot()
+        {
+            // 2026-12-15 复查 C-2：Path.GetFullPath 只把精确 "."/".." 当特殊段；
+            // ".. " 等写法会保留为普通目录名，但 Windows I/O 对段尾空格/点有不同归一化。
+            var tmp = FileSystemCore.GetTempPath();
+            FileSystemCore.ResetForTesting();
+            FileSystemCore.Initialize(new SandboxConfig(tmp));
+            try
+            {
+                var a1 = () => FileSystemCore.ValidatePath(Path.Combine(tmp, ".. ", "outside.txt"));
+                a1.Should().Throw<UnauthorizedAccessException>();
+                var a2 = () => FileSystemCore.ValidatePath(Path.Combine(tmp, ".. .", "outside.txt"));
+                a2.Should().Throw<UnauthorizedAccessException>();
+            }
+            finally { FileSystemCore.ResetForTesting(); }
+        }
         [Fact] public void Sandbox_blocks_sibling_directory()
         {
             var tmp = FileSystemCore.GetTempPath();

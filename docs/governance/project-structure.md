@@ -12,6 +12,7 @@ ExcelFormulaLabs/
 ├── .github/                        # GitHub 生态
 │   ├── workflows/
 │   │   ├── ci.yml                  #   CI（9 jobs：变更分类/红线+测试质量/依赖审计/测试net8.0/测试net48/CrossVal/Release/文档/覆盖率）
+│   │   ├── excel-e2e.yml           #   真机 Excel E2E（self-hosted + Excel，opt-in workflow_dispatch）
 │   │   ├── release.yml             #   Release（tag 或 dispatch → build → pack → publish）
 │   │   ├── release-please.yml      #   发版自动化（Release PR → tag → dispatch release.yml）
 │   │   ├── benchmarks.yml          #   性能基准（路径触发 + 周更 + dispatch）
@@ -73,7 +74,8 @@ ExcelFormulaLabs/
 │   │   ├── 0007-solve-module-and-bounded-search.md
 │   │   ├── 0008-solve-rate-model-and-time-extrapolation.md
 │   │   ├── 0009-solve-rate-evolution.md
-│   │   └── 0010-excel-com-e2e-scheduling.md
+│   │   ├── 0010-excel-com-e2e-scheduling.md
+│   │   └── 0012-excel-e2e-selfhosted-workflow.md
 │   └── plans/                      #   实施计划（迁移/重构方案）
 │       ├── 2026-09-12-solve-inverse-migration-plan.md
 │       ├── 2026-09-23-excellence-roadmap.md
@@ -232,6 +234,7 @@ ExcelFormulaLabs/
 ├── CONTRIBUTING.md                 # 贡献指南（含提交规范与发版流程）
 ├── CODE_OF_CONDUCT.md              # 行为准则
 ├── SECURITY.md                     # 安全政策
+├── GOVERNANCE.md                   # 治理与维护者职责
 ├── LICENSE                         # MIT
 ├── FUNDING.yml                     # 资助信息
 ├── .editorconfig                   # 编辑器统一风格

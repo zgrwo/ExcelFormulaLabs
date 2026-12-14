@@ -1,0 +1,81 @@
+name: Excel COM E2E (self-hosted)
+
+# 真机 Excel 端到端验证：仅在具备桌面版 Excel 的 Windows self-hosted runner 上运行。
+# 触发受限（仅 workflow_dispatch，且只接受 main 或版本 tag），不响应 PR / fork —— 见 ADR-0012。
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "test-xll 每个 XLL 的 Excel 启动轮数"
+        required: false
+        default: "1"
+
+concurrency:
+  group: excel-com-e2e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  excel-e2e:
+    name: Excel E2E (self-hosted)
+    # 不在 PR / fork 上执行；只接受 main 或 v 开头 tag 的手工 dispatch。
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, windows, excel]
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup Python (for load/unload E2E)
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Excel E2E Python dependencies
+        shell: powershell
+        run: python -m pip install pywin32==311 psutil==7.2.2
+
+      - name: Build (Release)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            dotnet build ExcelFormulaLabs.sln -c Release -m:1 --nologo -v q
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq 3) { exit $LASTEXITCODE }
+            Write-Host "Build failed (attempt $attempt) - retrying after transient ExcelDnaPack lock..."
+            Start-Sleep -Seconds (10 * $attempt)
+          }
+
+      - name: Run real Excel UDF assertions (test-xll)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-xll.ps1 -Configuration Release -Rounds ${{ inputs.rounds }}
+
+      - name: Stage XLLs for load/unload E2E
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $built = 'artifacts/excel-e2e'
+          foreach ($tfm in @('net48', 'net8.0-windows')) {
+            $dest = Join-Path $built $tfm
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            $files = @(Get-ChildItem -Path 'src' -Recurse -Filter '*-64-packed.xll' |
+              Where-Object { $_.FullName -match "[\\/]Release[\\/]$([regex]::Escape($tfm))[\\/]" })
+            if ($files.Count -ne 2) {
+              throw "Expected exactly 2 64-bit XLLs for $tfm, got $($files.Count)"
+            }
+            $files | Copy-Item -Destination $dest
+            $files | ForEach-Object { Write-Host "staged $($_.Name) -> $dest" }
+          }
+
+      - name: Run Excel load/unload E2E
+        shell: powershell
+        run: python scripts/test-load-unload.py --built artifacts/excel-e2e

@@ -49,5 +49,8 @@ namespace ExcelFormulaLabs.Foundation
                 throw new ArgumentException(
                     $"Parameter '{paramName}' must be a finite value (got {value}).");
         }
+
+        /// <summary>Non-finite result → NaN（模块约定：不向 Excel 泄漏 ±Inf）。</summary>
+        public static double CapNaN(double value) => double.IsInfinity(value) ? double.NaN : value;
     }
 }

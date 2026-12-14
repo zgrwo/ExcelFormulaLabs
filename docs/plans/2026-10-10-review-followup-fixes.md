@@ -1,6 +1,6 @@
 # 审查后续修复实施计划（批 1 + 批 2）
 
-> **For agentic workers:** REQUIRED SUB-SKILL: 用 `subagent-driven-development`（推荐）或 `executing-plans` 逐任务实施。步骤用 `- [ ]` 复选框跟踪。
+> **For agentic workers:** REQUIRED SUB-SKILL: 用 `subagent-driven-development`（推荐）或 `executing-plans` 逐任务实施。步骤用 `- [x]` 复选框跟踪。
 
 **Goal:** 修掉 v2.5.1 Max level 审查报告中「验证体系可信度」类缺口（E-1 / G-4 / E-3 / G-2 / G-3）与 `verify-pack` 截断检测，以及 4 个 P3 产品缺陷（D-5 / D-6 / C-3 / C-6）。
 
@@ -55,7 +55,7 @@
 - Consumes: 既有 `ExceptionFilters.IsCatchable(Exception)`、`ErrorMsg.Get(string)`
 - Produces: 无新 API；仅把 `NonConvergenceException` 转为 `ArgumentException`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/Analytics.Tests/RegressionCoreTests.cs` 末尾（`FactorImportance_tiny_column_not_constant` 之后）追加：
 
@@ -75,12 +75,12 @@
     }
 ```
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `dotnet test tests/Analytics.Tests/Analytics.Tests.csproj -c Debug -f net8.0-windows -m:1 --filter FitOLS_condition_number_nonconvergence_wrapped_as_ArgumentException`
 Expected: FAIL —— 实际抛 `MathNet.Numerics.NonConvergenceException`（不是 `ArgumentException`）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `src/Analytics/RegressionCore.cs` 第 168 行原为：
 
@@ -106,12 +106,12 @@ Expected: FAIL —— 实际抛 `MathNet.Numerics.NonConvergenceException`（不
             }
 ```
 
-- [ ] **Step 4: 跑测试确认 PASS**
+- [x] **Step 4: 跑测试确认 PASS**
 
 Run: 同 Step 2
 Expected: PASS
 
-- [ ] **Step 5: 回归整模块**
+- [x] **Step 5: 回归整模块**
 
 Run: `dotnet test tests/Analytics.Tests/Analytics.Tests.csproj -c Debug -f net8.0-windows -m:1`
 Expected: 全绿（原 997 + 1 = 998）
@@ -128,7 +128,7 @@ Expected: 全绿（原 997 + 1 = 998）
 - Consumes: 无
 - Produces: 无新 API；`CrossValRunner` 进程内 culture 固定
 
-- [ ] **Step 1: 写失败守卫（治理自测新增场景）**
+- [x] **Step 1: 写失败守卫（治理自测新增场景）**
 
 在 `tests/scripts/test_governance_tools.ps1` 的场景 `[6] 编码不变量` 之后追加：
 
@@ -164,12 +164,12 @@ if ($cultureBad.Count -eq 0) {
 
 > `$repo` 变量名与该脚本既有约定一致；若脚本内使用的是其它名字（如 `$repoRoot`），沿用既有名字。
 
-- [ ] **Step 2: 跑守卫确认 FAIL**
+- [x] **Step 2: 跑守卫确认 FAIL**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test_governance_tools.ps1`
 Expected: `[FAIL] culture 未固定：CrossValRunner: 未固定 DefaultThreadCurrentCulture`
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `tests/CrossValRunner/Program.cs` 文件最前面（在现有 `using System.Text.Json;` 之前）插入：
 
@@ -185,12 +185,12 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 ```
 
-- [ ] **Step 4: 跑守卫确认 PASS**
+- [x] **Step 4: 跑守卫确认 PASS**
 
 Run: 同 Step 2
 Expected: `[PASS] 4 个测试宿主均固定 InvariantCulture`
 
-- [ ] **Step 5: 确认 CrossValRunner 仍可用**
+- [x] **Step 5: 确认 CrossValRunner 仍可用**
 
 Run: `dotnet build tests/CrossValRunner/CrossValRunner.csproj -c Debug -m:1` 然后 `python scripts/verify-manual.py`
 Expected: exit 0，536 项全过
@@ -207,7 +207,7 @@ Expected: exit 0，536 项全过
 - Consumes: 既有 `_contains_null(v)`（`verify-manual.py:64-68`）
 - Produces: 无新公共接口
 
-- [ ] **Step 1: 注入复现（必须先做，作为"缺陷存在"的证据）**
+- [x] **Step 1: 注入复现（必须先做，作为"缺陷存在"的证据）**
 
 临时把 `tests/CrossValRunner/ResultSerializer.cs` 中 NaN 的序列化改为 `null`（**找 `__nan__` 的分支**），即把 `NaN` 标记输出改成 `null`，然后：
 
@@ -216,7 +216,7 @@ Expected（修复前）：**exit 0 全绿**（这正是缺陷：标签退回 nul
 
 记录真实输出后**先还原** `ResultSerializer.cs`（`git checkout -- tests/CrossValRunner/ResultSerializer.cs`）。
 
-- [ ] **Step 2: 实现（三处统一 FAIL 语义）**
+- [x] **Step 2: 实现（三处统一 FAIL 语义）**
 
 `scripts/verify-manual.py:237-242` 的 `cross_check` 分支，原为：
 
@@ -267,14 +267,14 @@ Expected（修复前）：**exit 0 全绿**（这正是缺陷：标签退回 nul
                 continue
 ```
 
-- [ ] **Step 3: 复跑注入，确认 3 通道 FAIL**
+- [x] **Step 3: 复跑注入，确认 3 通道 FAIL**
 
 再次执行 Step 1 的注入（改 `ResultSerializer.cs`）→ 跑 `verify-manual.py`
 Expected（修复后）：**exit 非 0**，且输出含**至少 3 条**「特殊值标签失配」FAIL（标量 / bespoke / 矩阵各≥1）
 
 记录真实输出后 **还原** `ResultSerializer.cs`，并确认 `git status` 中该文件干净。
 
-- [ ] **Step 4: 复原后全绿**
+- [x] **Step 4: 复原后全绿**
 
 Run: `python scripts/verify-manual.py`
 Expected: exit 0，536 项全过
@@ -291,7 +291,7 @@ Expected: exit 0，536 项全过
 - Consumes: 既有 `$apiParams`（文档侧）、`$srcParams`（源码侧）、`$codeUdfs`
 - Produces: 无
 
-- [ ] **Step 1: 写失败守卫（负向注入场景）**
+- [x] **Step 1: 写失败守卫（负向注入场景）**
 
 在 `tests/scripts/test_verify_docs.ps1` 末尾（场景 V 之后）追加：
 
@@ -308,12 +308,12 @@ $txtW = $txtW -replace '(?m)^(\|\s*`STATS\.MEAN`\s*\|)\s*\(number1\)', '$1 numbe
 Run-VerifyDocs $fixtureW "api-reference params" $true
 ```
 
-- [ ] **Step 2: 跑守卫确认 FAIL（即"门禁未拦住"）**
+- [x] **Step 2: 跑守卫确认 FAIL（即"门禁未拦住"）**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test_verify_docs.ps1`
 Expected: `[FAIL] api-reference params (exit=0)` —— 注入后 verify-docs 仍 exit 0，证明缺口存在
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `scripts/verify-docs.ps1` 检查 17 的比对循环（`foreach ($name in $apiParams.Keys) { ... }`）**之后**、`if ($paramMismatches.Count -eq 0)` **之前**插入：
 
@@ -330,12 +330,12 @@ foreach ($name in $srcParams.Keys) {
 }
 ```
 
-- [ ] **Step 4: 跑守卫确认 PASS**
+- [x] **Step 4: 跑守卫确认 PASS**
 
 Run: 同 Step 2
 Expected: `[PASS] api-reference params (exit=1)` —— 注入被拦下
 
-- [ ] **Step 5: 真实仓库仍全绿**
+- [x] **Step 5: 真实仓库仍全绿**
 
 Run: `powershell -NoProfile -File scripts/verify-docs.ps1`
 Expected: `Pass: 27  Fail: 0  Skip: 1`
@@ -351,12 +351,12 @@ Expected: `Pass: 27  Fail: 0  Skip: 1`
 - Consumes: 既有 `_cross_unmapped`（`:1902-1903`）、`check()`
 - Produces: 无
 
-- [ ] **Step 1: 记录基线（当前 8 条常亮噪声）**
+- [x] **Step 1: 记录基线（当前 8 条常亮噪声）**
 
 Run: `python scripts/verify-manual.py` 并抄下 `[unmapped cross refs]` 那一行的全部条目
 Expected: 8 条 —— `DICT.FromKeys, DOE.TAGUCHI_L8, REGRESS.R², REGRESS.SSE, SOLVE.SHAREDCV, SOLVE.SHAREDCV_MAE, SOLVE.SHARED_RATE_COEF_CS, SOLVE.SHARED_RATE_INTER_CS`
 
-- [ ] **Step 2: 实现**
+- [x] **Step 2: 实现**
 
 在 `scripts/verify-manual.py` 的 `_cross_unmapped` 计算块之后插入：
 
@@ -378,12 +378,12 @@ check("CROSS.unmapped-labels-whitelisted", _unknown_cross, [])
 
 （保留既有 `print("[unmapped cross refs] ...")` 诊断行不变。）
 
-- [ ] **Step 3: 跑测试确认 PASS**
+- [x] **Step 3: 跑测试确认 PASS**
 
 Run: `python scripts/verify-manual.py`
 Expected: exit 0；新增一行 `OK CROSS.unmapped-labels-whitelisted: []`；计数 536→537
 
-- [ ] **Step 4: 注入新漏映射，确认 FAIL 且指名**
+- [x] **Step 4: 注入新漏映射，确认 FAIL 且指名**
 
 临时在 `scripts/verify-manual.py` 的 JSON 段加一条 `cross_vs_csharp("BOGUS.NEWUDF", 1, "JSON.PARSE")`，跑 `verify-manual.py`
 Expected: `FAIL CROSS.unmapped-labels-whitelisted: got ['BOGUS.NEWUDF'], expected []`
@@ -401,7 +401,7 @@ Expected: `FAIL CROSS.unmapped-labels-whitelisted: got ['BOGUS.NEWUDF'], expecte
 - Consumes: 既有 `$xllFiles`、`$errors`、`$warnings`
 - Produces: 无
 
-- [ ] **Step 1: 写失败守卫**
+- [x] **Step 1: 写失败守卫**
 
 在 `tests/scripts/test_governance_tools.ps1` 的场景 `[7]` 之后追加：
 
@@ -430,12 +430,12 @@ if ($LASTEXITCODE -ne 0 -and $out -match 'truncat|截断|size mismatch') {
 Remove-Item $fx -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
-- [ ] **Step 2: 跑守卫确认 FAIL**
+- [x] **Step 2: 跑守卫确认 FAIL**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test_governance_tools.ps1`
 Expected: `[FAIL] truncated packed xll NOT detected (exit=0)` —— 截断产物被放过
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `scripts/verify-pack.ps1` 第 1 节整体替换为：
 
@@ -487,12 +487,12 @@ if ($sizes.Count -eq 2) {
 }
 ```
 
-- [ ] **Step 4: 跑守卫确认 PASS**
+- [x] **Step 4: 跑守卫确认 PASS**
 
 Run: 同 Step 2
 Expected: `[PASS] truncated packed xll detected`
 
-- [ ] **Step 5: 对真实 Release 产物跑一次**
+- [x] **Step 5: 对真实 Release 产物跑一次**
 
 Run: `powershell -NoProfile -File scripts/verify-pack.ps1 -PublishDir src/DataToolkit/bin/Release/net48/publish -Module DataToolkit -Tfm net48`（四个组合各跑一次）
 Expected: 全部 `VERIFY-PACK PASSED`（当前 8 个产物体积比均正常）
@@ -508,14 +508,14 @@ Expected: 全部 `VERIFY-PACK PASSED`（当前 8 个产物体积比均正常）
 - Consumes: 既有 `Copy-RepoFixture`（`test_verify_docs.ps1:34-45`）
 - Produces: 无
 
-- [ ] **Step 1: 复现（真实仓库注入残留 .dna）**
+- [x] **Step 1: 复现（真实仓库注入残留 .dna）**
 
 Run: `Set-Content src/Analytics/Analytics-AddIn-net48.dna -Value x` 然后 `powershell -File scripts/verify-docs.ps1`
 Expected: `[FAIL] No residual .dna: found residual: /src/Analytics/Analytics-AddIn-net48.dna`（消息**不含**任何补救指引）
 再跑 `powershell -File tests/scripts/run-tests.ps1`
 Expected: `[FAIL] 失败: [powershell] test_verify_docs.ps1`（fixture 复制了该残留 → 基线场景全红）
 
-- [ ] **Step 2: 实现（消息 + fixture）**
+- [x] **Step 2: 实现（消息 + fixture）**
 
 `scripts/verify-docs.ps1` 检查 8 的 `else` 分支改为：
 
@@ -539,12 +539,12 @@ else {
         Where-Object { $_.Name -notlike "*.tpl" } | Remove-Item -Force -ErrorAction SilentlyContinue
 ```
 
-- [ ] **Step 3: 复测（残留仍在的情况下）**
+- [x] **Step 3: 复测（残留仍在的情况下）**
 
 Run: `powershell -File tests/scripts/run-tests.ps1`
 Expected: **全绿**（fixture 已自清残留；场景 I1 仍能验证"残留应 FAIL"的信号）
 
-- [ ] **Step 4: 清理残留并确认 verify-docs 的新消息**
+- [x] **Step 4: 清理残留并确认 verify-docs 的新消息**
 
 Run: 删除 `src/Analytics/Analytics-AddIn-net48.dna`；`powershell -File scripts/verify-docs.ps1`
 Expected: `Pass: 27  Fail: 0  Skip: 1`
@@ -560,7 +560,7 @@ Expected: `Pass: 27  Fail: 0  Skip: 1`
 - Consumes: 既有 `cross_check_matrix` 的 `cv` / `pv` / `ri` / `ci`
 - Produces: 无
 
-- [ ] **Step 1: 注入复现**
+- [x] **Step 1: 注入复现**
 
 临时把 `scripts/verify-manual.py` 中任一处 `cross_check_matrix(...)` 的**源 manifest id** 改成 `"XML.TOTABLE"`（该矩阵全为字符串），跑：
 
@@ -568,7 +568,7 @@ Run: `python scripts/verify-manual.py`
 Expected（修复前）：抛未捕获 `ValueError: could not convert string to float: ...`，**脚本中止、连 RESULTS 摘要都不产出**（计数器完全未动）
 记录真实输出后**还原**该处改动。
 
-- [ ] **Step 2: 实现**
+- [x] **Step 2: 实现**
 
 矩阵单元格比较处（`if cv is None ...` 分支**之前**）插入类型守卫：
 
@@ -584,13 +584,13 @@ Expected（修复前）：抛未捕获 `ValueError: could not convert string to 
 
 > 注意：`bool` 是 `int` 子类，此处一并接受；字符串/None/字典走到本分支即 FAIL。
 
-- [ ] **Step 3: 复跑注入确认优雅 FAIL**
+- [x] **Step 3: 复跑注入确认优雅 FAIL**
 
 再次执行 Step 1 的注入 → 跑 `verify-manual.py`
 Expected: **exit 非 0**、输出含 `单元格类型不可比`、且**仍打印 RESULTS 摘要**（不再中止）
 随后**还原**该处改动，确认 `git diff` 只剩预期改动。
 
-- [ ] **Step 4: 复原后全绿**
+- [x] **Step 4: 复原后全绿**
 
 Run: `python scripts/verify-manual.py`
 Expected: exit 0
@@ -607,7 +607,7 @@ Expected: exit 0
 - Consumes: 既有 `$text`（每文件文本）、`$codeUdfs`、`$codeFacts` / `$codeTheories`
 - Produces: 无
 
-- [ ] **Step 1: 写失败守卫（8 变体）**
+- [x] **Step 1: 写失败守卫（8 变体）**
 
 在 `tests/scripts/test_verify_docs.ps1` 的场景 `[W]` 之后追加：
 
@@ -634,12 +634,12 @@ foreach ($v in $variants16) {
 }
 ```
 
-- [ ] **Step 2: 跑守卫确认 FAIL（8 条中有逃逸）**
+- [x] **Step 2: 跑守卫确认 FAIL（8 条中有逃逸）**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/test_verify_docs.ps1`
 Expected: 多条 `[FAIL] Prose UDF counts (exit=0)`（旧正则放行）
 
-- [ ] **Step 3: 实现（先归一化再计数）**
+- [x] **Step 3: 实现（先归一化再计数）**
 
 `scripts/verify-docs.ps1` 检查 16 循环内、`foreach ($m in ...)` 之前插入一次归一化，并把后续所有 `$text` 引用改为 `$scan`：
 
@@ -658,12 +658,12 @@ Expected: 多条 `[FAIL] Prose UDF counts (exit=0)`（旧正则放行）
 
 检查 20（`:631`）同样处理：在其 `$text` 读取后加同样的 `$scan` 归一化，并把 `[regex]::Matches($text, '([\d,]+)\s*个?\s*\[(Fact|Theory)\]')` 改为扫 `$scan`。
 
-- [ ] **Step 4: 跑守卫确认全部 PASS**
+- [x] **Step 4: 跑守卫确认全部 PASS**
 
 Run: 同 Step 2
 Expected: 8 条变体全部 `[PASS] ... (exit=1)`
 
-- [ ] **Step 5: 真实仓库仍全绿**
+- [x] **Step 5: 真实仓库仍全绿**
 
 Run: `powershell -NoProfile -File scripts/verify-docs.ps1`
 Expected: `Pass: 27  Fail: 0  Skip: 1`
@@ -680,7 +680,7 @@ Expected: `Pass: 27  Fail: 0  Skip: 1`
 - Consumes: 既有 `ParseXmlSafe`、`ExceptionFilters.IsCatchable`
 - Produces: `XmlXPath` 行为新增「超过 `MaxXPathResults` 返回空数组」；签名不变
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/DataToolkit.Tests/JsonXmlPivotCoreTests.cs` 的 `JsonCoverageGapTests` 类内追加：
 
@@ -698,12 +698,12 @@ Expected: `Pass: 27  Fail: 0  Skip: 1`
         }
 ```
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `dotnet test tests/DataToolkit.Tests/DataToolkit.Tests.csproj -c Debug -f net8.0-windows -m:1 --filter XmlXPath_result_count_cap_enforced`
 Expected: FAIL —— 100_001 个元素被照常返回（`BeEmpty` 失败）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `src/DataToolkit/JsonXmlCore.cs` 中 `XmlXPath` 原为：
 
@@ -747,12 +747,12 @@ Expected: FAIL —— 100_001 个元素被照常返回（`BeEmpty` 失败）
         }
 ```
 
-- [ ] **Step 4: 跑测试确认 PASS**
+- [x] **Step 4: 跑测试确认 PASS**
 
 Run: 同 Step 2
 Expected: PASS
 
-- [ ] **Step 5: 回归整模块**
+- [x] **Step 5: 回归整模块**
 
 Run: `dotnet test tests/DataToolkit.Tests/DataToolkit.Tests.csproj -c Debug -f net8.0-windows -m:1`
 Expected: 全绿（1569 + 1 = 1570）
@@ -769,7 +769,7 @@ Expected: 全绿（1569 + 1 = 1570）
 - Consumes: 既有 `AllEqual(double[])`（本轮已加入 `StatsCore`）
 - Produces: 无签名变化
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/Analytics.Tests/StatsCoreTests.cs` 的 D-2/D-3 修复区之后追加：
 
@@ -790,12 +790,12 @@ Expected: 全绿（1569 + 1 = 1570）
     }
 ```
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `dotnet test tests/Analytics.Tests/Analytics.Tests.csproj -c Debug -f net8.0-windows -m:1 --filter HarmonicMean_subnormal_scale_recovers_value`
 Expected: FAIL —— `HarmonicMean([1e-310,1e-310])` 实测 `0`（期望 1e-310）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `src/Analytics/StatsCore.cs` 的 `HarmonicMean` 原为：
 
@@ -840,12 +840,12 @@ Expected: FAIL —— `HarmonicMean([1e-310,1e-310])` 实测 `0`（期望 1e-310
         }
 ```
 
-- [ ] **Step 4: 跑测试确认 PASS**
+- [x] **Step 4: 跑测试确认 PASS**
 
 Run: 同 Step 2
 Expected: PASS
 
-- [ ] **Step 5: 回归整模块**
+- [x] **Step 5: 回归整模块**
 
 Run: `dotnet test tests/Analytics.Tests/Analytics.Tests.csproj -c Debug -f net8.0-windows -m:1`
 Expected: 全绿（998 + 1 = 999）
@@ -857,7 +857,7 @@ Expected: 全绿（998 + 1 = 999）
 **Files:**
 - Modify: `README.md`（verify-manual 计数）、`docs/specification/specification.md`（`[Fact]` 计数）、`AGENTS.md`/`ai-review-prompt.md`（若引用数字变化）、`logs/reports/release/review-2026-10-10-fixes-and-manual-audit.md`（补本轮）
 
-- [ ] **Step 1: 全量构建与测试**
+- [x] **Step 1: 全量构建与测试**
 
 ```powershell
 $env:MSBUILDDISABLENODEREUSE='1'
@@ -867,7 +867,7 @@ dotnet build ExcelFormulaLabs.sln -c Release -m:1 --nologo -v q
 ```
 Expected: 0 警告 0 错误；测试全绿（用例数 = 3031 + 本轮新增 3）
 
-- [ ] **Step 2: 全部门禁**
+- [x] **Step 2: 全部门禁**
 
 ```powershell
 powershell -NoProfile -File scripts/verify-docs.ps1
@@ -880,25 +880,25 @@ powershell -NoProfile -File scripts/coverage.ps1
 ```
 Expected: 全绿（`verify-manual.py` 计数因 T5 白名单断言 +1 → 537）
 
-- [ ] **Step 3: 同步被门禁点名的计数**
+- [x] **Step 3: 同步被门禁点名的计数**
 
 按各门禁 FAIL 输出逐条更新（README 的 `manual-only N / cross-validated M` 与 `X/240`、`specification.md` 的 `[Fact]` 计数），直到 Step 2 全绿。
 
-- [ ] **Step 4: 真机门禁**
+- [x] **Step 4: 真机门禁**
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-xll.ps1 -Rounds 1
 ```
 Expected: 286/286（本轮未改 UDF 层，数字应不变）
 
-- [ ] **Step 5: 编码与行尾不变量**
+- [x] **Step 5: 编码与行尾不变量**
 
 ```powershell
 python -c "import subprocess,os;root=r'D:\Workspace\zgrwo\Harmonization\ExcelAddin函数库';print(subprocess.run(['git','-C',root,'diff','--name-only'],capture_output=True,text=True).stdout)"
 ```
 对每个 `*.ps1`：必须 CRLF + UTF-8 BOM（治理自测场景 [6] 会拦）。对 `.py/.md/.json/.cs`：LF。
 
-- [ ] **Step 6: 追加报告**
+- [x] **Step 6: 追加报告**
 
 在 `logs/reports/release/review-2026-10-10-fixes-and-manual-audit.md` 追加「批 1 + 批 2 修复记录」小节：逐条列「注入复现输出 → 修复 → 复测输出」，以及最终门禁表。
 

@@ -8,7 +8,7 @@
     2. Self-validation check(name, X, X) - false negative（全文括号平衡解析，支持跨行/嵌套调用/数组参数/短别名）
     3. IntelliSense code in net8.0 - framework isolation
     4. Core layer referencing ExcelDna - architecture violation
-    5. NaN/Inf guard missing in Core files with division
+    5. NaN/Inf guard missing in a Core method with division（方法级；非整文件有守卫即豁免）
     6. hasHeaders parameter missing for object[,] Core methods
 .NOTES
     Usage: .\scripts\pre-commit-check.ps1 [-RepoRoot <path>]
@@ -246,6 +246,15 @@ $coreFiles = Get-ChildItem -Path "$RepoRoot/src" -Recurse -Filter "*Core.cs" -Er
 # 下列文件经人工核实：除法均为整数除法（常量除数，不可能产生 NaN/Inf）。
 # DateTimeCore：（Month+2)/3、(Month+5)/6、Easter 的 b/100 等；DoeCore：(r / div)、cc /= 3（数组索引）。
 $intDivOnlyFiles = @('DateTimeCore.cs', 'DoeCore.cs')
+# 2026-12-15 复查 C-5：方法级守卫的显式白名单——这些方法的除法为整数常量除法、
+# 常量倒数，或除数由上游 NumericGuard/PrepV 保证有限且带零值守卫。新增方法默认不豁免。
+$methodGuardExempt = @(
+    'DoeAnalysisCore.ExpandedTermCount', 'DoeAnalysisCore.ExpandTerms',
+    'LinalgCore.NormalizedCopy', 'LinalgCore.PseudoInverse',
+    'RegressionCore.FDistPValue',
+    'SolveCore.ExpandedTermCount', 'SolveCore.PolyExcludedBySample', 'SolveCore.NextUniform',
+    'StatsCore.PreScaled'
+)
 $nanInfMissing = @()
 
 foreach ($f in $coreFiles) {
@@ -267,23 +276,94 @@ foreach ($f in $coreFiles) {
     $hasDivision = ($code -match '/\s*\w+') -or ($code -match '/=')
     # int 除法豁免（显式名单，非"任一 ArgumentException"）
     if ($intDivOnlyFiles -contains $f.Name) { continue }
-    if ($hasDivision) {
-        # P2-1 (review-2026-08-31)：守卫判定改用已剥离注释的 $code——原用 $content，文件头写
-        # 一句 `// ArgumentException 用于参数校验` 注释即可豁免整个文件的 NaN/Inf 检查；
-        # 并移除 ArgumentException 豁免：参数校验异常与"除法结果的 NaN/Inf 显式守卫"无因果关系
-        # （IEEE 除零不抛异常，静默产生 Inf）。
-        $hasGuard = ($code -match 'double\.IsNaN') -or
-                    ($code -match 'double\.IsInfinity') -or
-                    ($code -match 'double\.NaN')
-        if (-not $hasGuard) {
-            $nanInfMissing += $f.FullName
-            $violations += "NAN_INF_GUARD: $($f.FullName)"
+    if (-not $hasDivision) { continue }
+    # P2-1 (review-2026-08-31)：守卫判定使用已剥离注释/字符串的 $code。
+    # 2026-12-15 复查 C-5：从文件级升级为**方法级**——同一文件里一个带守卫的方法不得
+    # 掩盖另一个方法的无守卫除法。按访问修饰符行扫描，括号深度回到 0 后的第一个
+    # `{` / `=>` 界定方法体；表达式体扫描到顶层分号。字段初始化（深度 0 出现 `=`）跳过。
+    $fileHasMethodDivision = $false
+    $lastMethodEnd = 0
+    $accessMatches = [regex]::Matches($code, '(?m)^[ \t]*(?:public|private|internal|protected)\b')
+    foreach ($am in $accessMatches) {
+        $start = $am.Index
+        if ($start -lt $lastMethodEnd) { continue }
+        $i = $am.Index + $am.Length
+        $parenDepth = 0
+        $lastTopParen = -1
+        $bodyKind = $null
+        $bodyStart = -1
+        $skip = $false
+        while ($i -lt $code.Length) {
+            $c = $code[$i]
+            if ($c -eq [char]'(') {
+                if ($parenDepth -eq 0) { $lastTopParen = $i }
+                $parenDepth++
+            } elseif ($c -eq [char]')') {
+                if ($parenDepth -gt 0) { $parenDepth-- }
+            } elseif ($parenDepth -eq 0) {
+                if ($c -eq [char]'{') { $bodyKind = 'block'; $bodyStart = $i; break }
+                if ($c -eq [char]';') { $skip = $true; break }
+                if ($c -eq [char]'=') {
+                    if (($i + 1 -lt $code.Length) -and ($code[$i + 1] -eq [char]'>')) {
+                        $bodyKind = 'expr'; $bodyStart = $i; break
+                    }
+                    $skip = $true; break
+                }
+            }
+            $i++
         }
+        if ($skip -or ($null -eq $bodyKind) -or ($lastTopParen -lt 0)) { continue }
+        $prefixStart = [Math]::Max(0, $lastTopParen - 200)
+        $prefixLen = $lastTopParen - $prefixStart
+        $nameMatch = [regex]::Match($code.Substring($prefixStart, $prefixLen), '([A-Za-z_]\w*)\s*$')
+        $methodName = if ($nameMatch.Success) { $nameMatch.Groups[1].Value } else { '?' }
+        if ($bodyKind -eq 'block') {
+            $depth = 0; $j = $bodyStart; $end = $code.Length
+            while ($j -lt $code.Length) {
+                $bc = $code[$j]
+                if ($bc -eq [char]'{') { $depth++ }
+                elseif ($bc -eq [char]'}') {
+                    $depth--
+                    if ($depth -eq 0) { $end = $j + 1; break }
+                }
+                $j++
+            }
+        } else {
+            $depthP = 0; $depthB = 0; $j = $bodyStart; $end = $code.Length
+            while ($j -lt $code.Length) {
+                $bc = $code[$j]
+                if ($bc -eq [char]'(') { $depthP++ }
+                elseif ($bc -eq [char]')') { if ($depthP -gt 0) { $depthP-- } }
+                elseif ($bc -eq [char]'{') { $depthB++ }
+                elseif ($bc -eq [char]'}') { if ($depthB -gt 0) { $depthB-- } }
+                elseif (($bc -eq [char]';') -and ($depthP -eq 0) -and ($depthB -eq 0)) { $end = $j + 1; break }
+                $j++
+            }
+        }
+        $body = $code.Substring($bodyStart, $end - $bodyStart)
+        $hasMethodDivision = ($body -match '/\s*\w+') -or ($body -match '/=')
+        if ($hasMethodDivision) {
+            $fileHasMethodDivision = $true
+            $methodKey = "$($f.BaseName).$methodName"
+            $hasGuard = ($body -match 'double\.IsNaN') -or
+                        ($body -match 'double\.IsInfinity') -or
+                        ($body -match 'double\.NaN')
+            if ((-not $hasGuard) -and ($methodGuardExempt -notcontains $methodKey)) {
+                $lineNo = ($code.Substring(0, $start) -split "`n").Count
+                $nanInfMissing += "$($f.FullName):$lineNo ($methodKey)"
+                $violations += "NAN_INF_GUARD: $($f.FullName):$lineNo ($methodKey)"
+            }
+        }
+        $lastMethodEnd = $end
+    }
+    if (-not $fileHasMethodDivision) {
+        $nanInfMissing += "$($f.FullName) (division outside parsed method)"
+        $violations += "NAN_INF_GUARD: $($f.FullName) (division outside parsed method)"
     }
 }
 
 if ($nanInfMissing.Count -gt 0) {
-    Write-Host "  [FAIL] Found $($nanInfMissing.Count) Core file(s) without NaN/Inf guard" -ForegroundColor Red
+    Write-Host "  [FAIL] Found $($nanInfMissing.Count) Core method(s) with division but without NaN/Inf guard" -ForegroundColor Red
 } else {
     Write-Host "  [OK] All Core files with division have NaN/Inf guards" -ForegroundColor Green
 }

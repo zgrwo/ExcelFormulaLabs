@@ -71,14 +71,15 @@ def _contains_null(v):
 def check(name, actual, expected, tol=EPS, manual=True):
     global PASS, FAIL, MANUAL_PASS, CROSS_PASS
     REFERENCED.add(name)
+    _ch = "manual" if manual else "cross"
     ok = False
     af = isinstance(actual, (float, np.floating, np.integer))
     ef = isinstance(expected, (float, np.floating, np.integer, int))
     if af and ef:
         if abs(float(actual) - float(expected)) < tol:
-            ok = True; print(f"  OK {name}: {actual}")
+            ok = True; print(f"  [{_ch}] OK {name}: {actual}")
         else:
-            FAIL += 1; print(f"  FAIL {name}: got {actual}, expected {expected} (diff={abs(float(actual)-float(expected)):.2e})")
+            FAIL += 1; print(f"  [{_ch}] FAIL {name}: got {actual}, expected {expected} (diff={abs(float(actual)-float(expected)):.2e})")
     elif isinstance(expected, np.ndarray) or isinstance(actual, np.ndarray):
         a = np.asarray(actual, dtype=float); e = np.asarray(expected, dtype=float)
         # rtol 显式取 RTOL_ULP：默认 1e-5 会稀释 manifest atol 预算 4~6 个数量级
@@ -88,16 +89,16 @@ def check(name, actual, expected, tol=EPS, manual=True):
         # 显式要求：Python 侧含 NaN 时，C# 侧必须来自 {"__nan__"} 标签而非 null。
         if ok and _contains_null(actual) and bool(np.isnan(e).any()):
             ok = False
-            print(f"  [note] {name}: C# null matched Python NaN only via equal_nan — null is not a NaN label")
-        if ok: print(f"  OK {name}: shape={a.shape}")
-        else: FAIL += 1; print(f"  FAIL {name}: mismatch\ngot={actual}\nexp={expected}")
+            print(f"  [{_ch}] [note] {name}: C# null matched Python NaN only via equal_nan — null is not a NaN label")
+        if ok: print(f"  [{_ch}] OK {name}: shape={a.shape}")
+        else: FAIL += 1; print(f"  [{_ch}] FAIL {name}: mismatch\ngot={actual}\nexp={expected}")
     elif isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual):
         ok = all(abs(a-e)<tol if isinstance(a,(int,float)) and isinstance(e,(int,float)) else a==e for a,e in zip(actual,expected))
-        if ok: print(f"  OK {name}: {actual}")
-        else: FAIL += 1; print(f"  FAIL {name}: got {actual}, expected {expected}")
+        if ok: print(f"  [{_ch}] OK {name}: {actual}")
+        else: FAIL += 1; print(f"  [{_ch}] FAIL {name}: got {actual}, expected {expected}")
     else:
-        if actual == expected: ok = True; print(f"  OK {name}: {actual}")
-        else: FAIL += 1; print(f"  FAIL {name}: got {actual!r}, expected {expected!r}")
+        if actual == expected: ok = True; print(f"  [{_ch}] OK {name}: {actual}")
+        else: FAIL += 1; print(f"  [{_ch}] FAIL {name}: got {actual!r}, expected {expected!r}")
     if ok:
         PASS += 1
         if manual: MANUAL_PASS += 1
@@ -196,10 +197,10 @@ def cross_check(name, python_computed, tol=None):
         # a missing C# reference must fail the run, not silently degrade
         # the cross-validation loop into Python-only self-checks.
         SKIP += 1
-        print(f"  SKIP {name}: no C# reference (manifest may need update)")
+        print(f"  [cross] SKIP {name}: no C# reference (manifest may need update)")
         return
     if ref["status"] != "ok":
-        _count_csharp_error(name); print(f"  FAIL {name}: C# error — {ref.get('error', 'unknown')}")
+        _count_csharp_error(name); print(f"  [cross] FAIL {name}: C# error — {ref.get('error', 'unknown')}")
         return
     cs_val = unwrap(ref["result"]) if isinstance(ref["result"], (dict, list)) else ref["result"]
     # N01 (review-2026-09-05)：tolerance 语义改为「调用方显式 tol 为断言级声明基准（收紧），
@@ -208,30 +209,31 @@ def cross_check(name, python_computed, tol=None):
     # 设的 1e-2 静默放大 4 个数量级。旧注释"当前 manifest 全为 1e-10 → 行为不变"失实
     # （实测 128 条中 1e-10 仅 50、0 值 52、其余 26 条 1e-2~1e-8）。未声明 tol 的调用
     # （tol=None）行为与旧 max 语义一致（生效值 = manifest 或 EPS）。
-    # manifest tolerance=0/None 是 TestManifest 的结构体默认值（"未设置"），回落 EPS——
-    # 旧 max 语义下 0 实际生效值也是 max(EPS,0)=1e-10，行为对齐。
+    # manifest tolerance 缺省（null/缺键）→ 回落 EPS；显式 0 是合法预算（精确比较）。
+    # 2026-12-15 复查 F-7/E-7：旧实现用 truthiness 把显式 0 当“未设置”，已从
+    # test_manifest.json 移除所有占位的 `"tolerance":0` 并改为 is not None 判断。
     tol_eff = tol if tol is not None else (
-        float(ref.get("tolerance")) if ref.get("tolerance") else EPS)
+        float(ref["tolerance"]) if ref.get("tolerance") is not None else EPS)
     # 显式 tol 放宽 manifest 预算须可见且受上限约束（R2-11）：
     # 未列入白名单或超出该条上限倍率 → FAIL（防未来回归被静默放宽吞掉；收紧不受限）。
-    if tol is not None and ref.get("tolerance") and float(ref["tolerance"]) > 0 and tol > float(ref["tolerance"]):
+    if tol is not None and ref.get("tolerance") is not None and tol > float(ref["tolerance"]):
         _base_tol = float(ref["tolerance"])
-        _ratio = tol / _base_tol
+        _ratio = tol / _base_tol if _base_tol > 0 else float("inf")
         _cap = _loosen_cap(name)
         if _cap is None or _ratio > _cap * 1.000000001:  # 浮点比值容差（如 1e-4/1e-6 = 100.00000000000001）
             FAIL += 1
-            print(f"  FAIL {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} " +
+            print(f"  [cross] FAIL {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} " +
                   f"({_ratio:.3g}x, cap {_cap if _cap else '未列入白名单'}) — R2-11 禁止无约束放宽")
             return
-        print(f"  [note] {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} ({_ratio:.3g}x, cap {_cap:g})")
+        print(f"  [cross] [note] {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} ({_ratio:.3g}x, cap {_cap:g})")
     # C# 特殊值（NaN/±Inf）：必须与 Python 同类型同符号才算 PASS
     if isinstance(cs_val, float) and (np.isnan(cs_val) or np.isinf(cs_val)):
         if isinstance(python_computed, (float, np.floating)) and \
            ((np.isnan(cs_val) and np.isnan(float(python_computed))) or
             (np.isinf(cs_val) and np.isinf(float(python_computed)) and cs_val == float(python_computed))):
-            PASS += 1; CROSS_PASS += 1; print(f"  OK {name}: {cs_val}")
+            PASS += 1; CROSS_PASS += 1; print(f"  [cross] OK {name}: {cs_val}")
         else:
-            FAIL += 1; print(f"  FAIL {name}: Python={python_computed}, C#={cs_val}")
+            FAIL += 1; print(f"  [cross] FAIL {name}: Python={python_computed}, C#={cs_val}")
         return
     # C# 真 null（不是 NaN/Inf）而 Python 侧期望 NaN = **特殊值标签失配**（2026-10-10 审查 E-1）。
     # 旧实现把二者视为等价（注释写作"向后兼容"），使 ResultSerializer 把 {"__nan__":true}
@@ -240,9 +242,9 @@ def cross_check(name, python_computed, tol=None):
     if cs_val is None and isinstance(python_computed, (float, np.floating)):
         if np.isnan(python_computed):
             FAIL += 1
-            print(f"  FAIL {name}: 特殊值标签失配 —— Python 期望 NaN，C# 发来裸 null（标签丢失）")
+            print(f"  [cross] FAIL {name}: 特殊值标签失配 —— Python 期望 NaN，C# 发来裸 null（标签丢失）")
         else:
-            FAIL += 1; print(f"  FAIL {name}: Python={python_computed}, C#=null")
+            FAIL += 1; print(f"  [cross] FAIL {name}: Python={python_computed}, C#=null")
         return
     check(name, python_computed, cs_val, tol=tol_eff, manual=False)
 
@@ -295,10 +297,10 @@ def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=Non
     ref = csharp_results().get(manifest_id)
     if ref is None:
         SKIP += 1
-        print(f"  SKIP {name}: no C# reference ({manifest_id})")
+        print(f"  [cross] SKIP {name}: no C# reference ({manifest_id})")
         return
     if ref["status"] != "ok":
-        _count_csharp_error(manifest_id); print(f"  FAIL {name}: C# error — {ref.get('error', 'unknown')}")
+        _count_csharp_error(manifest_id); print(f"  [cross] FAIL {name}: C# error — {ref.get('error', 'unknown')}")
         return
     cs = unwrap(ref["result"]) if isinstance(ref["result"], (dict, list)) else ref["result"]
     if field is not None:
@@ -308,41 +310,41 @@ def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=Non
             # R3-22：字段缺失/类型失配 → FAIL 并指名（旧行为裸 KeyError 崩溃整个脚本，
             # 与 _pick_field docstring 声称的"由 cross_vs_csharp 转为 FAIL"不符）。
             FAIL += 1
-            print(f"  FAIL {name}: C# result missing/incompatible field {field!r} ({exc!r})")
+            print(f"  [cross] FAIL {name}: C# result missing/incompatible field {field!r} ({exc!r})")
             return
     if xform is not None and isinstance(cs, (int, float)):
         cs = xform(cs)
     tol_eff = tol if tol is not None else (
-        float(ref.get("tolerance")) if ref.get("tolerance") else EPS)
+        float(ref["tolerance"]) if ref.get("tolerance") is not None else EPS)
     # 显式 tol 放宽 manifest 预算须可见且受上限约束（R1-06：bespoke 通道此前只打印
     # note，REGRESS.RIDGE(R²) 1e-3 vs manifest 1e-10 静默放宽 1e7 倍也能过）。
     # 与 cross_check 同语义：未列入白名单或超出该条上限倍率 → FAIL（收紧不受限）。
-    if tol is not None and ref.get("tolerance") and float(ref["tolerance"]) > 0 and tol > float(ref["tolerance"]):
+    if tol is not None and ref.get("tolerance") is not None and tol > float(ref["tolerance"]):
         _base_tol = float(ref["tolerance"])
-        _ratio = tol / _base_tol
+        _ratio = tol / _base_tol if _base_tol > 0 else float("inf")
         _cap = _loosen_cap(name)
         if _cap is None or _ratio > _cap * 1.000000001:
             FAIL += 1
-            print(f"  FAIL {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} " +
+            print(f"  [cross] FAIL {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} " +
                   f"({_ratio:.3g}x, cap {_cap if _cap else '未列入白名单'}) — R1-06 禁止无约束放宽")
             return
-        print(f"  [note] {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} ({_ratio:.3g}x, cap {_cap:g})")
+        print(f"  [cross] [note] {name}: explicit tol {tol:g} 放宽 manifest {_base_tol:g} ({_ratio:.3g}x, cap {_cap:g})")
     # 特殊值（NaN/±Inf/null）：与 cross_check 同款语义——同型同符号才 PASS
     if isinstance(cs, float) and (np.isnan(cs) or np.isinf(cs)):
         if isinstance(py_value, (float, np.floating)) and \
            ((np.isnan(cs) and np.isnan(float(py_value))) or
             (np.isinf(cs) and np.isinf(float(py_value)) and cs == float(py_value))):
-            PASS += 1; CROSS_PASS += 1; print(f"  OK {name}: {cs}")
+            PASS += 1; CROSS_PASS += 1; print(f"  [cross] OK {name}: {cs}")
         else:
-            FAIL += 1; print(f"  FAIL {name}: Python={py_value}, C#={cs} (特殊值标签失配)")
+            FAIL += 1; print(f"  [cross] FAIL {name}: Python={py_value}, C#={cs} (特殊值标签失配)")
         return
     if cs is None and isinstance(py_value, (float, np.floating)):
         # 同 cross_check（2026-10-10 审查 E-1）：裸 null ≡ NaN 会让标签回归在 bespoke 通道静默通过。
         if np.isnan(py_value):
             FAIL += 1
-            print(f"  FAIL {name}: 特殊值标签失配 —— Python 期望 NaN，C# 发来裸 null（标签丢失）")
+            print(f"  [cross] FAIL {name}: 特殊值标签失配 —— Python 期望 NaN，C# 发来裸 null（标签丢失）")
         else:
-            FAIL += 1; print(f"  FAIL {name}: Python={py_value}, C#=null")
+            FAIL += 1; print(f"  [cross] FAIL {name}: Python={py_value}, C#=null")
         return
     check(name, py_value, cs, tol=tol_eff, manual=False)
 
@@ -476,7 +478,8 @@ cross_check("LINALG.DET_HILBERT8", float(np.linalg.det(H8)), tol=1e-25)
 # 判据跨 CPU 稳定。manifest tolerance 在此作为残差阈值被消费（1e-06→1e-10）。
 cs_solve6 = np.asarray(unwrap(csharp_results()["LINALG.SOLVE_HILBERT6"]["result"]), dtype=float)
 b6 = np.ones(6)
-tol_res = float(csharp_results()["LINALG.SOLVE_HILBERT6"].get("tolerance") or 1e-10)
+_tol6 = csharp_results()["LINALG.SOLVE_HILBERT6"].get("tolerance")
+tol_res = float(_tol6) if _tol6 is not None else 1e-10
 res_cs6 = float(np.max(np.abs(H6 @ cs_solve6 - b6)))
 res_py6 = float(np.max(np.abs(H6 @ np.linalg.solve(H6, b6) - b6)))
 CROSS_REFERENCED.add("LINALG.SOLVE_HILBERT6")
@@ -1518,15 +1521,15 @@ def cross_check_matrix(name, py_rows, tol=None):
     ref = csharp_results().get(name)
     if ref is None:
         global PASS, FAIL, SKIP, CROSS_PASS
-        FAIL += 1; print(f"  FAIL {name}: no C# reference")
+        FAIL += 1; print(f"  [cross] FAIL {name}: no C# reference")
         return
     if ref["status"] != "ok":
         global PASS, SKIP, CROSS_PASS
-        _count_csharp_error(name); print(f"  FAIL {name}: C# error — {ref.get('error', 'unknown')}")
+        _count_csharp_error(name); print(f"  [cross] FAIL {name}: C# error — {ref.get('error', 'unknown')}")
         return
     cs = unwrap(ref["result"])
     if len(cs) != len(py_rows) + 1:
-        FAIL += 1; print(f"  FAIL {name}: row count mismatch C#={len(cs)} py={len(py_rows)+1}")
+        FAIL += 1; print(f"  [cross] FAIL {name}: row count mismatch C#={len(cs)} py={len(py_rows)+1}")
         return
     # 消费 per-test tolerance；显式 tol 声明优先。
     # tol ?? manifest ?? 基线 优先级链与标量/property 通道一致——max(tol, manifest) 取松并集
@@ -1537,7 +1540,7 @@ def cross_check_matrix(name, py_rows, tol=None):
     for r in range(1, len(cs)):
         crow, prow = cs[r], py_rows[r-1]
         if len(crow) != len(prow) + 1:
-            FAIL += 1; print(f"  FAIL {name}: col count mismatch row {r}")
+            FAIL += 1; print(f"  [cross] FAIL {name}: col count mismatch row {r}")
             return
         for c in range(1, len(crow)):
             cv, pv = crow[c], prow[c-1]
@@ -1546,7 +1549,7 @@ def cross_check_matrix(name, py_rows, tol=None):
             # 标签回归的盲区（与标量 / bespoke 通道同型）。
             if cv is None and isinstance(pv, float) and np.isnan(pv):
                 FAIL += 1
-                print(f"  FAIL {name}: 特殊值标签失配（单元格[{r}][{c}]）—— Python 期望 NaN，C# 发来裸 null")
+                print(f"  [cross] FAIL {name}: 特殊值标签失配（单元格[{r}][{c}]）—— Python 期望 NaN，C# 发来裸 null")
                 return
             if cv is None and pv is None:
                 continue
@@ -1555,11 +1558,11 @@ def cross_check_matrix(name, py_rows, tol=None):
             # （计数器完全未动），与 cross_vs_csharp 的 R3-22「字段缺失转 FAIL 不崩溃」口径不一致。
             if cv is not None and not isinstance(cv, (int, float, bool)):
                 FAIL += 1
-                print(f"  FAIL {name}: C# 单元格类型不可比 [{r}][{c}] = {cv!r}")
+                print(f"  [cross] FAIL {name}: C# 单元格类型不可比 [{r}][{c}] = {cv!r}")
                 return
             if pv is not None and not isinstance(pv, (int, float, bool)):
                 FAIL += 1
-                print(f"  FAIL {name}: Python 单元格类型不可比 [{r}][{c}] = {pv!r}")
+                print(f"  [cross] FAIL {name}: Python 单元格类型不可比 [{r}][{c}] = {pv!r}")
                 return
             # rtol 显式取 RTOL_ULP：np.isclose 默认 rtol=1e-5 会把 manifest 声明的
             # atol 预算（如 DOE 的 1e-8）稀释 ~4 个数量级（R1-06 矩阵通道漏改）。
@@ -1570,9 +1573,9 @@ def cross_check_matrix(name, py_rows, tol=None):
     if ok:
         # 矩阵通道计入 CROSS_PASS——只计总 PASS 会使 "manual-only + cross-validated"
         # 汇报口径漏掉 DOE 的真 C# 对照。
-        PASS += 1; CROSS_PASS += 1; print(f"  OK {name}: matrix match ({len(py_rows)} rows)")
+            PASS += 1; CROSS_PASS += 1; print(f"  [cross] OK {name}: matrix match ({len(py_rows)} rows)")
     else:
-        FAIL += 1; print(f"  FAIL {name}: max diff {maxdiff:.2e}")
+        FAIL += 1; print(f"  [cross] FAIL {name}: max diff {maxdiff:.2e}")
 
 
 Xe_doe = doe_expand(X_doe)
@@ -1991,6 +1994,8 @@ for _mf in sorted(_manual_root.rglob("*.md")):
         _formula_seen += 1
         if not _excel_formula_quote_ok(_f):
             _formula_bad.append(f"{_mf.name}:{_ln} {_f}")
+if _formula_seen == 0:
+    _formula_bad.append("docs/user-manual 下未扫描到任何 Excel 公式示例（扫描域为空）")
 check(f"MANUAL.excel-formula-quote-syntax ({_formula_seen} 条示例)", _formula_bad, [])
 
 # “UDF coverage” 是手册示例覆盖（含纯 Python 自校验）——
@@ -2064,6 +2069,38 @@ _claim_cross = _readme_claim(r'真正与 C# 实现对照的 UDF 为\s+(\d+)/(\d+
 if _claim_cross is not None and _claim_cross != (len(_cross_covered), UDF_TOTAL):
     FAIL += 1
     print(f"  FAIL README cross-validated UDF claim {_claim_cross} != actual "
+          f"({len(_cross_covered)}, {UDF_TOTAL})")
+
+# 首屏宣称也必须对账：此前仅锚定「质量保证」节，README.md:8 的首屏数字 216
+# 与实际的 222 漂移未被发现（2026-12-15 评估）。
+_claim_lead = _readme_claim(r'(\d+)\s*个同步 UDF 中\s*(\d+)\s*个', 'header cross-validated UDF coverage')
+if _claim_lead is not None and _claim_lead != (UDF_TOTAL, len(_cross_covered)):
+    FAIL += 1
+    print(f"  FAIL README header cross-validated claim {_claim_lead} != actual "
+          f"({UDF_TOTAL}, {len(_cross_covered)})")
+
+_readme_en_path = Path(__file__).resolve().parent.parent / "README.en.md"
+try:
+    _readme_en_text = _readme_en_path.read_text(encoding="utf-8")
+except OSError as _re:
+    FAIL += 1; _readme_en_text = ""
+    print(f"  FAIL README.en reconciliation: cannot read {_readme_en_path} ({_re})")
+
+def _readme_en_claim(pattern, label):
+    global FAIL
+    m = re.search(pattern, _readme_en_text)
+    if not m:
+        FAIL += 1
+        print(f"  FAIL README.en {label}: claim not found")
+        return None
+    return tuple(int(g) for g in m.groups())
+
+_claim_en_lead = _readme_en_claim(
+    r'(\d+)\s+of\s+the\s+(\d+)\s+synchronous UDFs',
+    'header cross-validated UDF coverage')
+if _claim_en_lead is not None and _claim_en_lead != (len(_cross_covered), UDF_TOTAL):
+    FAIL += 1
+    print(f"  FAIL README.en header cross-validated claim {_claim_en_lead} != actual "
           f"({len(_cross_covered)}, {UDF_TOTAL})")
 
 # ── README 全量词门禁（P1-1）──
