@@ -105,7 +105,7 @@ public class MapOverTests
     {
         var result = ElementWiseMapper.MapOverFlat(42, (int x) => x * 2);
         result.Should().BeAssignableTo<object[]>();
-        ((object[])result).Length.Should().Be(1);
+        result.Length.Should().Be(1);
     }
 
     // null 数组按 [null] 定形广播（长度=另一侧），但 null 作为单元格值走 L3 透传

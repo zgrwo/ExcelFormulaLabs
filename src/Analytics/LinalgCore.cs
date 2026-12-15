@@ -636,8 +636,8 @@ namespace ExcelFormulaLabs.Analytics
             {
                 long h1 = unchecked((long)14695981039346656037); // FNV offset basis
                 long h2 = unchecked((long)14695981039346656037);
-                const long prime1 = unchecked((long)1099511628211); // FNV prime
-                const long prime2 = unchecked((long)6364136223846793005); // secondary prime
+                const long prime1 = 1099511628211; // FNV prime
+                const long prime2 = 6364136223846793005; // secondary prime
                 h1 = (h1 ^ v.Length) * prime1;
                 h2 = (h2 ^ v.Length) * prime2;
                 for (int i = 0; i < v.Length; i++)

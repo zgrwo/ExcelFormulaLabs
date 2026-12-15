@@ -1697,7 +1697,6 @@ namespace ExcelFormulaLabs.Analytics
             if (schema.HistoryRows.Count == 0)
                 throw new ArgumentException("Data table contains no history rows (every row has a blank adjustable column).");
             ValidateLimits(schema);
-            int k = schema.Features.Length;
             string mdl = NormalizeModel(model);
             bool rateMode = IsRateModelName(mdl);
             var ratePlan = rateMode || mdl == ModelAuto ? BuildRatePlan(schema, rateMode) : null;
@@ -2151,7 +2150,7 @@ namespace ExcelFormulaLabs.Analytics
                     string best = linSkipped ? (polySkipped ? ModelRate : ModelPoly) : ModelLinear;
                     double bestR2 = linSkipped ? (polySkipped ? rate.R2 : poly.R2) : lin.R2;
                     if (!polySkipped && poly.R2 > bestR2 + R2TieTolerance) { best = ModelPoly; bestR2 = poly.R2; }
-                    if (!rateSkipped && rate.R2 > bestR2 + R2TieTolerance) { best = ModelRate; bestR2 = rate.R2; }
+                    if (!rateSkipped && rate.R2 > bestR2 + R2TieTolerance) best = ModelRate;
                     if (linSkipped)
                         rows.Add(new object[] { outputName, ModelLinear, SchemeSkipped, null!, null!, "否" });
                     else

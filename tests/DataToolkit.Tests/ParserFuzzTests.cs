@@ -116,12 +116,13 @@ namespace ExcelFormulaLabs.DataToolkit.Tests
             uint state = 0x51A1F00Du;
             for (int i = 0; i < 250; i++)
             {
-                string sql = templates[(int)Next(ref state, (uint)templates.Length)];
+                var parts = new List<string> { templates[(int)Next(ref state, (uint)templates.Length)] };
                 int extra = (int)Next(ref state, 4);
                 for (int j = 0; j < extra; j++)
                 {
-                    sql += " " + fragments[(int)Next(ref state, (uint)fragments.Length)];
+                    parts.Add(fragments[(int)Next(ref state, (uint)fragments.Length)]);
                 }
+                string sql = string.Join(" ", parts);
 
                 Exception? ex = Record.Exception(() => SqlCore.SqlQuery(data, sql, budgetMs: 50));
                 if (ex is not null)
