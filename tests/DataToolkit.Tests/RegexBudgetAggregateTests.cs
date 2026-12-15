@@ -22,7 +22,7 @@ namespace ExcelFormulaLabs.DataToolkit.Tests
                 var deadline = typeof(RegexBudget).GetField("_deadline",
                     BindingFlags.NonPublic | BindingFlags.Static)!;
                 deadline.SetValue(null, Stopwatch.GetTimestamp()
-                    + (long)(Stopwatch.Frequency * budgetMs / 1000.0));
+                    + Stopwatch.Frequency * budgetMs / 1000L);
                 action.Should().Throw<TimeoutException>();
             }
         }

@@ -37,7 +37,7 @@ namespace ExcelFormulaLabs.DataToolkit.Tests
             for (int c = 0; c < 52; c++) data[0, c] = "C" + c;
             for (int r = 1; r < 100; r++)
                 for (int c = 0; c < 52; c++)
-                    data[r, c] = (double)(r * 100 + c);
+                    data[r, c] = r * 100.0 + c;
             Action act = () => SqlCore.SqlQuery(data, "SELECT a.*, b.* FROM data a, data b");
             act.Should().Throw<ArgumentException>();
         }

@@ -218,7 +218,7 @@ namespace ExcelFormulaLabs.Analytics
         /// <summary>逐元素除以正缩放因子（避免 1/c 在次正规尺度先溢出）。</summary>
         private static double[] Divide(double[] v, double divisor)
         {
-            if (!(divisor > 0) || double.IsInfinity(divisor))
+            if (divisor <= 0 || double.IsNaN(divisor) || double.IsInfinity(divisor))
                 throw new ArgumentException("Divisor must be finite and positive.");
             var o = new double[v.Length];
             for (int i = 0; i < v.Length; i++) o[i] = v[i] / divisor;
@@ -228,7 +228,7 @@ namespace ExcelFormulaLabs.Analytics
         /// <summary>逐元素除以正缩放因子（避免 1/c 在次正规尺度先溢出）。</summary>
         private static double[,] Divide(double[,] m, double divisor)
         {
-            if (!(divisor > 0) || double.IsInfinity(divisor))
+            if (divisor <= 0 || double.IsNaN(divisor) || double.IsInfinity(divisor))
                 throw new ArgumentException("Divisor must be finite and positive.");
             int rows = m.GetLength(0), cols = m.GetLength(1);
             var o = new double[rows, cols];
@@ -311,7 +311,7 @@ namespace ExcelFormulaLabs.Analytics
             double c = MaxAbs(m);
             var A = Matrix<double>.Build.DenseOfArray(NormalizedCopy(m, c));
             var p = A.PseudoInverse().ToArray();
-            if (c > 0 && c != 1) p = Divide(p, c); // (cA)⁺ = A⁺/c
+            if (c > 0) p = Divide(p, c); // (cA)⁺ = A⁺/c
             CapInfToNaN(p);
             return p;
         }
@@ -437,7 +437,7 @@ namespace ExcelFormulaLabs.Analytics
                     "guard threshold 1e14). Use LINALG.PINV for singular systems.");
             // 解的尺度不变性：x = (cA)⁻¹(cb)。b 与 A 同缩 c（c = maxAbs(A)），
             // 避免 A 大量纲时 LU 内部溢出（diag(1e308) 本可精确求解）。
-            var rhs = c == 0 || c == 1 ? b : Divide(b, c);
+            var rhs = c <= 0 ? b : Divide(b, c);
             var x = matA.Solve(Vector<double>.Build.Dense(rhs));
             var arr = x.ToArray();
             // MathNet Solve silently returns NaN/±Inf for singular systems; the api-reference
@@ -561,7 +561,7 @@ namespace ExcelFormulaLabs.Analytics
             // numpy matrix_rank 使用 S.max() * max(M,N) * eps（eps=2.220446049250313e-16）。
             // 显式 tol 是原始矩阵的绝对奇异值阈值；SVD 在归一化域计算，须同尺度换算。
             double effectiveTol = tol > 0
-                ? (scale == 0 ? 0.0 : tol / scale)
+                ? (scale <= 0 ? 0.0 : tol / scale)
                 : (svd.S.Count > 0 ? svd.S.Maximum() * Math.Max(m.GetLength(0), m.GetLength(1)) * 2.220446049250313e-16 : 1e-10);
             return svd.S.Count(s => s > effectiveTol);
         }

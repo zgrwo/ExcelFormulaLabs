@@ -375,14 +375,14 @@ namespace ExcelFormulaLabs.Analytics
                 if (ada > max) max = ada;
                 if (adb > max) max = adb;
             }
-            if (max == 0) return 0;
+            if (max <= 0) return 0;
             double sum = 0;
             for (int i = 0; i < a.Length; i++)
                 sum += ((a[i] - ma) / max) * ((b[i] - mb) / max);
             if (double.IsInfinity(sum)) return double.NaN;
             double ss = sum * max * max;
             if (double.IsInfinity(ss)) return double.NaN;
-            if (sum != 0 && ss == 0) return double.NaN;
+            if ((sum > 0 || sum < 0) && ss <= 0) return double.NaN;
             return ss;
         }
 

@@ -410,7 +410,8 @@ namespace ExcelFormulaLabs.Foundation
                 if (s == "0") return false;
                 if (double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands,
                     CultureInfo.InvariantCulture, out double dVal))
-                    return !double.IsNaN(dVal) && !double.IsInfinity(dVal) && dVal != 0.0;
+                    return !double.IsNaN(dVal) && !double.IsInfinity(dVal)
+                        && (dVal < 0.0 || dVal > 0.0);
                 return false;
             }
             try { return Convert.ToBoolean(value, CultureInfo.InvariantCulture); }
