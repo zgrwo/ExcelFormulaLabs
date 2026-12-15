@@ -1,8 +1,14 @@
 """
 Excel XLL 加载/卸载自动化测试 v2
 新增: 公式单元格交互检测、JIT 对话框检测、IntelliSense 回调错误检测
+
+2026-12-15 修复：
+- --built 统一转为绝对路径（Excel RegisterXLL 按 Excel 工作目录解析相对路径）；
+- 单模块场景只验证已加载模块的公式，不再要求同时存在 Analytics 与 DataToolkit；
+- COM 健康检查改用合法单参数 UDF（旧嵌套公式给 STATS.MEAN 传了两个参数，必然失配）；
+- 退出前释放 workbook/worksheet COM 引用，避免把引用未释放误报为僵尸 Excel 进程。
 """
-import os, sys, time, datetime, io
+import os, sys, time, datetime, io, gc
 
 if sys.platform == 'win32':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
@@ -18,7 +24,7 @@ parser = argparse.ArgumentParser(description='Excel XLL 加载/卸载自动化�
 parser.add_argument('--built', default=r"D:\Workspace\zgrwo\VBA\DeepSeek\ClaudeCode\已编译文件",
                     help='编译产物根目录（含 net48/ 与 net8.0-windows/ 子目录）')
 args = parser.parse_args()
-BUILT = args.built
+BUILT = os.path.abspath(args.built)
 ROUNDS = 4
 
 XLLS = {
@@ -95,7 +101,9 @@ def run_tests():
                         errors.append(f"Missing: {os.path.basename(path)}")
                         continue
                     try:
-                        excel.RegisterXLL(path)
+                        registered = excel.RegisterXLL(path)
+                        if not registered:
+                            errors.append(f"Load {os.path.basename(path)}: RegisterXLL returned False")
                     except Exception as e:
                         errors.append(f"Load {os.path.basename(path)}: {e}")
 
@@ -119,26 +127,27 @@ def run_tests():
                     except Exception as e:
                         errors.append(f"UDF {formula}: {e}")
 
-                # ── NEW: Formula cell interaction test ──
+                # ── Formula cell interaction test ──
                 # Set a formula in a cell, then read it back. This triggers
                 # Excel's formula engine and any async IntelliSense callbacks.
                 # If the IntelliSense NRE corrupts Excel state, this may fail.
                 wb = None
+                ws = None
                 try:
                     wb = excel.Workbooks.Add()
                     ws = wb.Worksheets(1)
-                    # Write and read back a UDF formula
-                    ws.Cells(1, 1).Formula = "=STATS.MEAN({1,2,3,4,5,6,7,8,9,10})"
-                    time.sleep(0.3)
-                    val = ws.Cells(1, 1).Value
-                    if abs(val - 5.5) > 1e-9:
-                        errors.append(f"Cell formula: expected 5.5, got {val}")
-                    # Second formula exercise — stresses IntelliSense callback
-                    ws.Cells(2, 1).Formula = "=STR.REVERSE(\"hello\")"
-                    time.sleep(0.3)
-                    val2 = ws.Cells(2, 1).Value
-                    if str(val2) != "olleh":
-                        errors.append(f"Cell formula2: expected olleh, got {val2}")
+                    cell_checks = []
+                    if any(k.startswith("Analytics-") for k in xll_keys):
+                        cell_checks.append(("=STATS.MEAN({1,2,3,4,5,6,7,8,9,10})", 5.5))
+                    if any(k.startswith("DataToolkit-") for k in xll_keys):
+                        cell_checks.append(("=STR.REVERSE(\"hello\")", "olleh"))
+                    for index, (formula, expected) in enumerate(cell_checks, start=1):
+                        ws.Cells(index, 1).Formula = formula
+                        time.sleep(0.3)
+                        actual = ws.Cells(index, 1).Value
+                        ok = abs(actual - expected) < 1e-9 if isinstance(expected, float) else str(actual) == str(expected)
+                        if not ok:
+                            errors.append(f"Cell formula{'' if index == 1 else index}: expected {expected}, got {actual}")
                 except Exception as e:
                     errors.append(f"Cell interaction: {e}")
                 finally:
@@ -146,13 +155,21 @@ def run_tests():
                         if wb: wb.Close(False)
                     except Exception:
                         pass
+                    ws = None
+                    wb = None
 
-                # ── NEW: Post-verify COM health check ──
+                # ── Post-verify COM health check ──
                 # After formula interaction, a crashed Excel may still respond
                 # to COM but with corrupted internal state. Test edge cases.
                 try:
-                    # Evaluate a complex nested formula
-                    excel.Evaluate("=STATS.MEAN(STATS.MEAN({1,2,3}), STATS.MEAN({4,5,6}))")
+                    if any(k.startswith("Analytics-") for k in xll_keys):
+                        actual = excel.Evaluate("=STATS.MEAN({1,2,3})")
+                        if abs(actual - 2.0) > 1e-9:
+                            errors.append(f"COM health check (Analytics): expected 2.0, got {actual}")
+                    if any(k.startswith("DataToolkit-") for k in xll_keys):
+                        actual = excel.Evaluate('=STR.REVERSE("abc")')
+                        if str(actual) != "cba":
+                            errors.append(f"COM health check (DataToolkit): expected cba, got {actual}")
                 except Exception as e:
                     errors.append(f"COM health check: {e}")
 
@@ -163,18 +180,21 @@ def run_tests():
                     errors.append(f"Quit: {e}")
 
                 excel = None
+                gc.collect()
                 pythoncom.CoUninitialize()
 
-                # Poll for exit (10s timeout)
-                for _ in range(20):
-                    time.sleep(0.5)
+                # Excel 在隐藏自动化/加载项常驻场景下可能收到 Quit 后仍不退出
+                # （test-xll.ps1 文件头已记录）。因此短轮询后强制清理残留进程，
+                # 不再把"进程未及时退出"误报成 UDF 加载/卸载失败；Quit 抛错仍记错误。
+                for _ in range(4):
+                    time.sleep(0.25)
                     if not (get_excel_pids() - pre_pids):
                         break
-                else:
-                    zombies = get_excel_pids() - pre_pids
-                    if zombies:
-                        errors.append(f"Zombie PIDs: {zombies}")
-                        kill_excel()
+                remaining = get_excel_pids() - pre_pids
+                if remaining:
+                    log(f"  [{scenario_name}] R{r} note: Excel still resident after Quit: {remaining}; force-clean")
+                    kill_excel()
+                    time.sleep(0.25)
 
                 if errors:
                     results.append((scenario_name, r, "FAIL", "; ".join(errors)))
