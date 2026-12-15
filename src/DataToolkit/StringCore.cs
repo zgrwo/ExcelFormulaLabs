@@ -201,6 +201,7 @@ namespace ExcelFormulaLabs.DataToolkit
             // 负宽度 -N 与 N 分配同量级；TryParse 失败 = 宽度超出 long 量级，同样拒绝）。
             // 先剥离转义花括号 {{ / }}（R3-12）：它们是字面量，不是格式项——
             // 否则 "{{0,-200000}}"（.NET 原生输出 11 字符字面量）被误杀成 #VALUE!。
+            long totalWidth = 0;
             foreach (var m in Regex.Matches(StripEscapedBraces(fmt), AlignmentWidthPattern,
                          RegexOptionsInvariant, BudgetedTimeout()).Cast<System.Text.RegularExpressions.Match>())
             {
@@ -208,6 +209,10 @@ namespace ExcelFormulaLabs.DataToolkit
                 if (!g.Success) continue;
                 if (!long.TryParse(g.Value, out var width) || width > 100_000 || width < -100_000)
                     throw new ArgumentException($"Alignment width {g.Value} exceeds the 100,000 limit.");
+                totalWidth += Math.Abs(width);
+                if (totalWidth > 100_000)
+                    throw new ArgumentException(
+                        $"Cumulative alignment width exceeds the 100,000 limit (got {totalWidth}).");
             }
             string fs = fmt.Contains('{') ? fmt : $"{{0:{fmt}}}";
             try
@@ -289,6 +294,7 @@ namespace ExcelFormulaLabs.DataToolkit
             // 空分隔符的第 n 次"出现"即位置 n−1（0-based），越界时饱和到末尾（不抛）。
             if (s.Length == 0)
                 return n < 0 ? -1 : (int)Math.Min(n - 1, (long)t.Length);
+            if (n == long.MinValue) return -1;         // -(-2^63) wraps to itself; treat as out of range
             if (n < 0)
             {                                          // n=-1 → last, n=-2 → second-to-last, etc.
                 long absN = -n;

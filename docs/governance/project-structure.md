@@ -13,7 +13,7 @@ ExcelFormulaLabs/
 │   ├── workflows/
 │   │   ├── ci.yml                  #   CI（9 jobs：变更分类/红线+测试质量/依赖审计/测试net8.0/测试net48/CrossVal/Release/文档/覆盖率）
 │   │   ├── excel-e2e.yml           #   真机 Excel E2E（self-hosted + Excel，opt-in workflow_dispatch）
-│   │   ├── release.yml             #   Release（tag 或 dispatch → build → pack → publish）
+│   │   ├── release.yml             #   Release（tag 或 dispatch → build/test/docs/crossval/quality-gates → pack → publish）
 │   │   ├── release-please.yml      #   发版自动化（Release PR → tag → dispatch release.yml）
 │   │   ├── benchmarks.yml          #   性能基准（路径触发 + 周更 + dispatch）
 │   │   ├── docs.yml                #   文档站（mkdocs --strict → GitHub Pages）
@@ -75,6 +75,7 @@ ExcelFormulaLabs/
 │   │   ├── 0008-solve-rate-model-and-time-extrapolation.md
 │   │   ├── 0009-solve-rate-evolution.md
 │   │   ├── 0010-excel-com-e2e-scheduling.md
+│   │   ├── 0011-udf-metadata-and-codegen.md
 │   │   └── 0012-excel-e2e-selfhosted-workflow.md
 │   └── plans/                      #   实施计划（迁移/重构方案）
 │       ├── 2026-09-12-solve-inverse-migration-plan.md
@@ -87,6 +88,7 @@ ExcelFormulaLabs/
 │   ├── verify-docs.ps1             #   文档一致性验证（20 项检查，唯一实现）
 │   ├── verify-docs.sh              #   verify-docs.ps1 的 POSIX 包装器
 │   ├── verify-manual.py            #   全 UDF 手册示例验证（Python↔C#）
+│   ├── verify-udfgen.ps1           #   UDF 元数据/生成物/api-reference/签名兼容门禁（ADR-0011）
 │   ├── verify-all.ps1              #   一键 6 步验证门（verify-docs+verify-udfgen/Build/test/CrossVal/pre-commit+治理自测+测试质量/Release build）
 │   ├── verify-pack.ps1             #   打包验证
 │   ├── coverage.ps1                #   覆盖率门禁（net8.0，行 92/86/86 + 分支 84/76/82；**阈值的单一实现**，ci.yml 只调用它）
@@ -198,9 +200,9 @@ ExcelFormulaLabs/
 │
 ├── tests/                          # 测试
 │   ├── Directory.Build.props       #   测试工程依赖锁定（packages.lock.json + CI locked mode）
-│   ├── Foundation.Tests/           #   Foundation 层单元测试（含 csproj 与 16 个测试文件）
-│   ├── Analytics.Tests/            #   Analytics 层单元测试（含 csproj 与 21 个 .cs 文件）
-│   ├── DataToolkit.Tests/          #   DataToolkit 层单元测试（含 csproj 与 23 个测试文件）
+│   ├── Foundation.Tests/           #   Foundation 层单元测试（含 csproj 与 17 个测试文件）
+│   ├── Analytics.Tests/            #   Analytics 层单元测试（含 csproj 与 24 个 .cs 文件）
+│   ├── DataToolkit.Tests/          #   DataToolkit 层单元测试（含 csproj 与 29 个测试文件）
 │   ├── CrossValRunner/             #   C# 交叉验证调度器
 │   │   ├── CrossValRunner.csproj
 │   │   ├── packages.lock.json      #     依赖锁定（CI 强制 locked mode）
@@ -217,6 +219,7 @@ ExcelFormulaLabs/
 │       ├── test_governance_tools.ps1
 │       ├── test_precommit_check.ps1
 │       ├── test_check_test_quality.ps1
+│       ├── test_coverage.ps1
 │       └── test_verify_docs.ps1
 │
 ├── ExcelFormulaLabs.sln            # 解决方案

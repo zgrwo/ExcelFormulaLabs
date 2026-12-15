@@ -17,6 +17,8 @@ permissions:
 jobs:
   # 变更分类（2026-09-23）：docs-only 变更跳过重 job（构建/测试/覆盖率），
   # 但 redline / verify-docs / classify 始终运行——文档变更恰是文档门禁最需要的场景。
+  # 2026-12-15 审查 R2：README、用户手册与 api-reference 会被 verify-manual.py 精确对账，
+  # 必须保留在 code 过滤器中，否则相关文档变更会跳过 cross-val 而假绿。
   # 分支未设保护规则（skipped job 不阻塞合并）；若未来启用 required checks，
   # 需把跳过语义改为 job 内早退（否则 required check 显示 skipped）。
   classify:
@@ -52,6 +54,10 @@ jobs:
               - '.editorconfig'
               - 'nuget.config'
               - 'requirements.txt'
+              - 'README.md'
+              - 'README.en.md'
+              - 'docs/user-manual/**'
+              - 'docs/specification/api-reference.md'
               - '.github/workflows/**'
 
   redline-check:

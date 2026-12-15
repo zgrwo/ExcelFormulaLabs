@@ -957,7 +957,7 @@ namespace ExcelFormulaLabs.Analytics
             // R2-3：池化 CV 缺非有限守卫时，大尺度共享输出（Y≈1e160）的 sse/tss 上溢成
             // ±Inf，1.0−sse/tss 会得到饱和 R²=1（假完美）；同族非池化 CrossValidate 已有
             // 同一守卫。两通道结论必须一致：显式拒绝而非静默饱和。
-            if (double.IsNaN(sse) || double.IsInfinity(sse) || double.IsNaN(tss) || double.IsInfinity(tss))
+            if (double.IsNaN(tss) || double.IsInfinity(tss))
                 throw new ArgumentException("Cross-validation statistics are numerically unstable.");
             if (tss == 0)
                 throw new ArgumentException("Cannot cross-validate: constant response variable y.");
@@ -992,6 +992,8 @@ namespace ExcelFormulaLabs.Analytics
                     mae += Math.Abs(e);
                 }
             }
+            if (double.IsNaN(sse) || double.IsInfinity(sse))
+                throw new ArgumentException("Cross-validation statistics are numerically unstable.");
             return (fiveFold ? SchemeFiveFold : SchemeLoo, 1.0 - sse / tss, mae / total);
         }
 
@@ -1245,13 +1247,16 @@ namespace ExcelFormulaLabs.Analytics
                             $"(model={models[j].Kind}); model is numerically unstable.");
 
                 // 字典序选点所需的两个分量：objective 每次求值刷新它们（P1-5）。
-                double lastTarget = 0, lastProximity = 0;
+                // NaN 表示本次求值未完成，不能把上一次求值或初始 0 误当成真实评分。
+                double lastTarget = double.NaN, lastProximity = double.NaN;
                 // 是否有**任一**起点把目标函数完整求值到底（分量真正被赋值）。objective 在预测
                 // NaN/Inf（下方 return +∞）或 fTarget 溢出时早退、不写 lastTarget/lastProximity，
                 // 故"是否曾成功评估"无法从这两个变量反推——必须单独计数（P3-2）。
                 bool anyFiniteObjective = false;
                 Func<double[], double> objective = u =>
                 {
+                    lastTarget = double.NaN;
+                    lastProximity = double.NaN;
                     for (int c = 0; c < v; c++) feature[variableCols[c]] = u[c];
                     double fTarget = 0;
                     for (int j = 0; j < outCount; j++)
@@ -1297,6 +1302,10 @@ namespace ExcelFormulaLabs.Analytics
                     }
                     var found = LocalSearch(objective, u0, bounds);
                     objective(found); // 刷新 lastTarget/lastProximity 到 found 的取值
+                    // 起点轨迹的最后一次求值仍可能早退；未完成评估的点不得进入 bestU。
+                    if (double.IsNaN(lastTarget) || double.IsInfinity(lastTarget) ||
+                        double.IsNaN(lastProximity) || double.IsInfinity(lastProximity))
+                        continue;
                     // 字典序选点（P1-5，对齐 ADR-0007 决策 4 的"target-first"承诺）：
                     // 旧实现按加权和 `1e6·fTarget + 0.02·proximity` 选点。proximity ≤ v ≤ 20，
                     // 故 fTarget 相对差 < 4e-7（σ ≲ 6.3e-4）时 proximity 项可反超——可能丢弃
@@ -1714,6 +1723,9 @@ namespace ExcelFormulaLabs.Analytics
                     "Data table must not contain request rows when a separate request table is provided.");
             if (request == null)
             {
+                if (schema.RequestRows.Count > MaxRequestRows)
+                    throw new ArgumentException(
+                        $"Too many request rows: {schema.RequestRows.Count} (limit {MaxRequestRows}).");
                 foreach (int dataRow in schema.RequestRows)
                 {
                     int arrayRow = dataRow + 1;
@@ -1749,6 +1761,9 @@ namespace ExcelFormulaLabs.Analytics
                     for (int c = 0; c < request.GetLength(1) && allBlank; c++)
                         if (!IsBlank(request[i, c])) allBlank = false;
                     if (allBlank) continue;
+                    if (requests.Count >= MaxRequestRows)
+                        throw new ArgumentException(
+                            $"Too many request rows: {requests.Count + 1} (limit {MaxRequestRows}).");
                     requests.Add(BuildRequestFeatures(schema, data, 0, map, request, i, $"request table row {i + 1}", medians));
                     var t = new double[outCount];
                     bool any = false;

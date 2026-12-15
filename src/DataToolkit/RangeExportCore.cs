@@ -148,6 +148,7 @@ namespace ExcelFormulaLabs.DataToolkit
             if (ci.Any(j => j < 0 || j >= cols))
                 throw new ArgumentException(ErrorMsg.Get("RANGE_ColumnOutOfRange", cols - 1));
             int r = d.GetLength(0);
+            GuardOutputCells(r, ci.Length, "SelectColumns");
             var t = new object[r, ci.Length];
             for (int i = 0; i < r; i++)
                 for (int j = 0; j < ci.Length; j++)
@@ -160,11 +161,22 @@ namespace ExcelFormulaLabs.DataToolkit
             if (ri.Any(j => j < 0 || j >= rows))
                 throw new ArgumentException(ErrorMsg.Get("RANGE_RowOutOfRange", rows - 1));
             int c = d.GetLength(1);
+            GuardOutputCells(ri.Length, c, "SelectRows");
             var t = new object[ri.Length, c];
             for (int i = 0; i < ri.Length; i++)
                 for (int j = 0; j < c; j++)
                     t[i, j] = d[ri[i], j];
             return t;
+        }
+
+        /// <summary>输出矩阵分配前守卫：长整型乘法后与导出单元格上限比较，防索引数组放大到 GB 级分配。</summary>
+        private static void GuardOutputCells(long rows, long cols, string op)
+        {
+            long cells = rows * cols;
+            if (cells > MaxExportCells)
+                throw new ArgumentException(
+                    $"{op} would produce {rows:N0} rows × {cols:N0} cols = {cells:N0} cells. " +
+                    $"Maximum is {MaxExportCells:N0}.");
         }
 
         private static string JsonVal(object? v)

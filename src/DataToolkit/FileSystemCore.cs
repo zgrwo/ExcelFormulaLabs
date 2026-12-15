@@ -157,8 +157,7 @@ namespace ExcelFormulaLabs.DataToolkit
                         // Windows 文件 API 会忽略段尾的空格/点，而 Path.GetFullPath 只把
                         // 恰好 "."/".." 当作特殊段。拒绝归一化后落在特殊段的写法，避免
                         // 校验串与系统实际解析串语义分叉（例如 ".. " / ".. ." / ". "）。
-                        string trimmedSegment = segment.TrimEnd(' ', '.');
-                        if (trimmedSegment.Length == 0 || trimmedSegment == "." || trimmedSegment == "..")
+                        if (IsAmbiguousPathSegment(segment))
                             throw new UnauthorizedAccessException(
                                 "Path contains an ambiguous '.'/'..' segment after trailing space/dot normalization.");
                         checkPath = Path.Combine(checkPath, segment);
@@ -261,8 +260,17 @@ namespace ExcelFormulaLabs.DataToolkit
             if (string.IsNullOrEmpty(pat)) return;
             var segments = pat.Split(SearchPatternSeparators, StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < segments.Length; i++)
-                if (segments[i] == "..")
-                    throw new ArgumentException("Search pattern must not contain '..' path segments.");
+                if (IsAmbiguousPathSegment(segments[i]))
+                    throw new ArgumentException(
+                        "Search pattern must not contain ambiguous '.'/'..' path segments.");
+        }
+
+        /// <summary>Windows ignores trailing spaces/dots in path segments; treat segments
+        /// that collapse to empty/'.'/'..' as ambiguous for both sandbox paths and search patterns.</summary>
+        private static bool IsAmbiguousPathSegment(string segment)
+        {
+            string trimmed = segment.TrimEnd(' ', '.');
+            return trimmed.Length == 0 || trimmed == "." || trimmed == "..";
         }
         internal static bool DeleteFolder(string p, bool r = false)
         {

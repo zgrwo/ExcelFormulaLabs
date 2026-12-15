@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/zgrwo/ExcelFormulaLabs)](https://github.com/zgrwo/ExcelFormulaLabs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Use functions like `=SOLVE.INVERSE()`, `=DOE.PLAN()`, `=LINALG.SVD_S()` and `=STATS.MEAN()` — 240 of them — directly in Excel.** Built on a high-performance C# implementation; numerical results are cross-validated against independent Python `scipy`/`numpy` implementations (**223 of the 240 synchronous UDFs** are checked item-by-item against the C# implementation; the rest are Python-side reference self-checks — see [Quality Assurance](#quality-assurance) for the breakdown). The net48 build ships with IntelliSense parameter hints (the net8.0 build does not, due to a known Excel-DNA issue — see [Known Limitations](#known-limitations)), and all functions can be called directly from VBA via `Application.Run`. See the [API Reference](docs/specification/api-reference.md) for the complete function list (the single source of truth for numbers; test status is shown in the CI badges above).
+**Use functions like `=SOLVE.INVERSE()`, `=DOE.PLAN()`, `=LINALG.SVD_S()` and `=STATS.MEAN()` — 240 of them — directly in Excel.** Built on a high-performance C# implementation; numerical results are cross-validated against independent Python `scipy`/`numpy` implementations (**224 of the 240 synchronous UDFs** are checked item-by-item against the C# implementation; the rest are Python-side reference self-checks — see [Quality Assurance](#quality-assurance) for the breakdown). The net48 build ships with IntelliSense parameter hints (the net8.0 build does not, due to a known Excel-DNA issue — see [Known Limitations](#known-limitations)), and all functions can be called directly from VBA via `Application.Run`. See the [API Reference](docs/specification/api-reference.md) for the complete function list (the single source of truth for numbers; test status is shown in the CI badges above).
 
 ### What it adds that Excel's built-ins cannot do
 
@@ -171,7 +171,7 @@ All `REGEX.*` functions have a built-in 5-second timeout to prevent ReDoS attack
 
 - **Full test suites on both .NET versions**, covering happy paths and degenerate inputs (zeros/empty/single-element/all-equal)
 - **Python cross-validation**: Stats/Regression checked item by item against numpy/scipy to a precision of 1e-10; DataToolkit integration pipeline tests cover cross-module combinations
-- **Manual verification**: Python independently recomputes the hardcoded expected values of 228 manual examples across the 240 UDFs (no self-checks). Examples actually cross-checked against C# and pure Python self-checks are reported in separate channels (manual-only vs cross-validated) by verify-manual.py at runtime — coverage is no longer labelled "cross-validation" as a whole (the remaining 17 async / randomized variants without standalone C# examples are covered by UDF-layer property tests or manual E2E)
+- **Manual verification**: Python independently recomputes the hardcoded expected values of 228 manual examples across the 240 UDFs (no self-checks). Examples actually cross-checked against C# and pure Python self-checks are reported in separate channels (manual-only vs cross-validated) by verify-manual.py at runtime — coverage is no longer labelled "cross-validation" as a whole (the remaining 16 async / randomized variants without standalone C# examples are covered by UDF-layer property tests or manual E2E)
 
 ---
 

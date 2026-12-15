@@ -179,6 +179,13 @@ namespace ExcelFormulaLabs.Foundation
                 // 超时不得静默判 false（整列被过滤光的假阴性）；显式上抛 → ARR.FILTER #VALUE!。
                 throw;
             }
+            catch (TimeoutException)
+            {
+                // RegexBudget.ThrowIfExhausted throws a plain TimeoutException (the regex
+                // engine's own timeout is a subclass). Propagate it for the same reason:
+                // exhausted budget must fail the call, never silently drop matching rows.
+                throw;
+            }
             catch (Exception ex) when (ExceptionFilters.IsCatchable(ex))
             {
                 return false;  // Invalid pattern → silent false (VBA behaviour)

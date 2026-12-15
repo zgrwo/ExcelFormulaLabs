@@ -173,7 +173,8 @@ namespace ExcelFormulaLabs.Foundation
                 // NumberStyles.Float includes AllowLeadingWhite|AllowTrailingWhite,
                 // so Trim() is unnecessary — TryParse skips whitespace on its own.
                 return double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands,
-                    CultureInfo.InvariantCulture, out _);
+                    CultureInfo.InvariantCulture, out double dVal)
+                    && !double.IsNaN(dVal) && !double.IsInfinity(dVal);
             }
 
             return false;
@@ -408,7 +409,8 @@ namespace ExcelFormulaLabs.Foundation
                 if (s == "1") return true;
                 if (s == "0") return false;
                 if (double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands,
-                    CultureInfo.InvariantCulture, out double dVal)) return dVal != 0.0;
+                    CultureInfo.InvariantCulture, out double dVal))
+                    return !double.IsNaN(dVal) && !double.IsInfinity(dVal) && dVal != 0.0;
                 return false;
             }
             try { return Convert.ToBoolean(value, CultureInfo.InvariantCulture); }

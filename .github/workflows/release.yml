@@ -63,6 +63,21 @@ jobs:
             Start-Sleep -Seconds (10 * $attempt)
           }
 
+      - name: Verify packed XLLs
+        shell: pwsh
+        run: |
+          # 与 verify-all.ps1 Step 2 同口径：4 个模块/TFM 的 publish 产物必须存在且未被截断。
+          foreach ($pc in @(
+            @{ Module = "Analytics";   Tfm = "net8.0-windows" },
+            @{ Module = "Analytics";   Tfm = "net48" },
+            @{ Module = "DataToolkit"; Tfm = "net8.0-windows" },
+            @{ Module = "DataToolkit"; Tfm = "net48" }
+          )) {
+            $pub = "src\$($pc.Module)\bin\Release\$($pc.Tfm)\publish"
+            powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-pack.ps1 -PublishDir $pub -Module $pc.Module -Tfm $pc.Tfm
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
       - name: Test (Release, all TFMs)
         run: dotnet test -c Release --no-build --verbosity normal
 
@@ -113,10 +128,96 @@ jobs:
       - name: Run verify-manual.py
         run: python scripts/verify-manual.py
 
+  quality-gates:
+    name: Release Governance Gates
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            **/packages.lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pre-commit checks
+        run: ./scripts/pre-commit-check.ps1
+
+      - name: Run test quality checks
+        run: ./scripts/check-test-quality.ps1
+
+      - name: Verify UDF generation is up to date
+        run: ./scripts/verify-udfgen.ps1
+
+      - name: Run governance self-tests
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/scripts/run-tests.ps1
+
+      - name: Restore (locked mode)
+        run: dotnet restore --locked-mode
+
+      - name: NuGet vulnerability audit
+        shell: pwsh
+        run: |
+          $raw = dotnet list package --vulnerable --include-transitive --format json 2>&1 | Out-String
+          $data = $raw | ConvertFrom-Json
+          $hits = @()
+          foreach ($p in @($data.projects)) {
+            if (-not $p.frameworks) { continue }
+            foreach ($f in @($p.frameworks)) {
+              foreach ($pkg in @($f.topLevelPackages) + @($f.transitivePackages)) {
+                if ($null -eq $pkg) { continue }
+                if ($pkg.vulnerabilities -and @($pkg.vulnerabilities).Count -gt 0) {
+                  $sev = ($pkg.vulnerabilities | ForEach-Object { $_.severity }) -join ','
+                  $hits += "$($p.path) [$($f.framework)] $($pkg.id) $($pkg.resolvedVersion) ($sev)"
+                }
+              }
+            }
+          }
+          if ($hits.Count -gt 0) {
+            Write-Host "Vulnerable package(s) detected:" -ForegroundColor Red
+            foreach ($h in $hits) { Write-Host "  - $h" -ForegroundColor Red }
+            exit 1
+          }
+          Write-Host "No vulnerable packages found." -ForegroundColor Green
+
+      - name: Coverage gate (line + branch)
+        run: ./scripts/coverage.ps1 -NoRestore
+
+      - name: Security regression subset
+        shell: pwsh
+        run: |
+          dotnet test --filter "Category=Security" --logger "trx;LogFileName=security.trx" --verbosity normal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $trxFiles = @(Get-ChildItem -Path . -Recurse -Filter 'security.trx' -ErrorAction SilentlyContinue)
+          if ($trxFiles.Count -eq 0) { Write-Host "security.trx not found - logger misconfigured?"; exit 1 }
+          $count = 0
+          foreach ($t in $trxFiles) {
+            [xml]$doc = Get-Content $t.FullName
+            $count += @($doc.TestRun.Results.UnitTestResult).Count
+          }
+          if ($count -lt 50) { Write-Host "Security subset matched only $count test result(s) (expected >= 50)"; exit 1 }
+          Write-Host "Security subset: $count test result(s) passed"
+
   pack-release:
     name: Pack & Release
     runs-on: windows-latest
-    needs: [cross-val, verify-docs]
+    needs: [cross-val, verify-docs, quality-gates]
     timeout-minutes: 30
     permissions:
       contents: write

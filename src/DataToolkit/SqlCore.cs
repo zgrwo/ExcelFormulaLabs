@@ -17,6 +17,9 @@ namespace ExcelFormulaLabs.DataToolkit
     internal static class SqlCore
     {
         private const int SqlTimeoutSeconds = 30;
+        // 与 RangeExport 的 1e6 单元格纪律一致：行上限不能防止宽表交叉连接
+        // 在触发行数上限前把 object[,] 放大到 GB 级（分配前按 rows×cols 长整型检查）。
+        private const long MaxResultCells = 1_000_000;
 
         /// <summary>墙钟执行预算（毫秒）：覆盖首行返回前的全部计算（R1-3）。</summary>
         internal const int DefaultBudgetMs = 5000;
@@ -180,7 +183,24 @@ namespace ExcelFormulaLabs.DataToolkit
                 // 分配峰值窗口为已知残余（与下方 blob 检查处注释口径一致）。
                 int cols = reader.FieldCount;
                 const int maxRows = 200_000;
-                var result = new object[Math.Min(1024, maxRows + 1), cols];
+                if (cols > 0 && cols > MaxResultCells)
+                    throw new ArgumentException(
+                        $"SQL query has {cols:N0} result columns; maximum result size is {MaxResultCells:N0} cells.");
+                int maxTotalRows = maxRows + 1;
+                if (cols > 0)
+                {
+                    // 二分求满足 maxTotalRows * cols <= MaxResultCells 的最大行数，
+                    // 避免引入除法（pre-commit 检查 5 的整数除法歧义）。
+                    int lo = 0, hi = maxRows + 1;
+                    while (lo < hi)
+                    {
+                        int mid = (lo + hi + 1) >> 1;
+                        if ((long)mid * cols <= MaxResultCells) lo = mid;
+                        else hi = mid - 1;
+                    }
+                    maxTotalRows = lo;
+                }
+                var result = new object[Math.Min(1024, maxTotalRows), cols];
                 for (int i = 0; i < cols; i++) result[0, i] = reader.GetName(i);
                 int row = 1;
                 while (reader.Read())
@@ -191,7 +211,11 @@ namespace ExcelFormulaLabs.DataToolkit
                             throw new ArgumentException(
                                 $"SQL query returned more than {maxRows:N0} rows — possible runaway query " +
                                 "(cross join / recursive CTE). Narrow the query with WHERE/LIMIT.");
-                        var bigger = new object[Math.Min(result.GetLength(0) * 2, maxRows + 1), cols];
+                        if ((long)(row + 1) * cols > MaxResultCells)
+                            throw new ArgumentException(
+                                $"SQL query result would exceed {MaxResultCells:N0} cells — possible runaway query " +
+                                "(wide cross join). Narrow the selected columns or add WHERE/LIMIT.");
+                        var bigger = new object[Math.Min(result.GetLength(0) * 2, maxTotalRows), cols];
                         Array.Copy(result, bigger, result.Length);
                         result = bigger;
                     }

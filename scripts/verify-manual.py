@@ -281,7 +281,7 @@ def _pick_field(cs, field):
         cs = cs[f] if isinstance(f, str) else cs[int(f)]
     return cs
 
-def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=None):
+def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=None, normalize=None):
     """所有「* vs C#」bespoke 对照的单一入口，统一四件事：
     ① tolerance 消费与 cross_check 同语义（调用方显式 tol 优先，manifest 兜底）；
     ② {"__nan__":true}/{"__inf__":±1} 标签经 unwrap 解包（否则会落 check() else 分支
@@ -290,7 +290,8 @@ def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=Non
        （manual=True 会使真 C# 覆盖率被低估）；
     ④ C# 引用缺失 → SKIP（致命语义，与 cross_check 一致；不回落纯 Python 自校验）。
     xform：对 C# 标量值的变换（如 abs——numpy 与 C# 的 QR 对角符号约定可逐元素不同，
-    该场景按 |a|−|b| 比较语义处理）。"""
+    该场景按 |a|−|b| 比较语义处理）。
+    normalize：对 Python 与 C# 两侧应用的对称归一化（如乱序结果的排序后多重集比较）。"""
     global PASS, FAIL, SKIP, CROSS_PASS
     REFERENCED.add(name)
     REFERENCED.add(manifest_id)
@@ -320,6 +321,9 @@ def cross_vs_csharp(name, py_value, manifest_id, tol=None, field=None, xform=Non
             return
     if xform is not None and isinstance(cs, (int, float)):
         cs = xform(cs)
+    if normalize is not None:
+        cs = normalize(cs)
+        py_value = normalize(py_value)
     tol_eff = tol if tol is not None else (
         float(ref["tolerance"]) if ref.get("tolerance") is not None else EPS)
     # 显式 tol 放宽 manifest 预算须可见且受上限约束（R1-06：bespoke 通道此前只打印
@@ -1003,11 +1007,10 @@ cross_vs_csharp("ARR.FILTER_EQ", [x for x in [1,2,3,4,5] if x == 3], "ARR.FILTER
 cross_vs_csharp("ARR.FILTER_GT", [x for x in [1,2,3,4,5] if x > 3], "ARR.FILTER_GT")
 cross_vs_csharp("ARR.FILTER_LT", [x for x in [1,2,3,4,5] if x < 3], "ARR.FILTER_LT")
 cross_vs_csharp("ARR.FILTER_NE", [x for x in [1,2,3,4,5] if x != 3], "ARR.FILTER_NE")
-# SHUFFLE — Fisher-Yates format check
-# 多重集不变断言（乱序不得丢元素/重复元素；Fisher-Yates 契约）；
-# 仅验证保长恒真（shuffle 本身恒保长）无区分度。
-import random; shuffled=list(a5); random.shuffle(shuffled)
-check("ARR.SHUFFLE multiset preserved", sorted(map(float, shuffled)) == sorted(map(float, a5)), True)
+# SHUFFLE — 真 C# 对照：C# ArrayCore.Shuffle 的实际返回值按多重集比较。
+# 乱序结果无序，不能逐位置比较；排序后仍能发现丢元素/重复元素/改值。
+cross_vs_csharp("ARR.SHUFFLE", sorted(a5.tolist()), "ARR.SHUFFLE",
+                normalize=lambda v: sorted(map(float, v)))
 
 # ========================================================================
 # DICT (8 UDFs)

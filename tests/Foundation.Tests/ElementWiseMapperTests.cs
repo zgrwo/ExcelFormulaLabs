@@ -180,11 +180,11 @@ public class MapOverTests
         arr[1, 1].Should().Be(12);
     }
 
-    [Fact] public void MapOverMulti_empty_input_returns_ExcelEmpty()
+    [Fact] public void MapOverMulti_empty_input_returns_real_ExcelDna_ExcelEmpty()
         => ElementWiseMapper.MapOverMulti(
             System.Array.Empty<object>(), System.Array.Empty<object>(),
             (string a, string b) => a + b)
-            .Should().Be(ExcelEmpty.Value);
+            .Should().BeSameAs(ExcelDna.Integration.ExcelEmpty.Value);
 
     [Fact] public void MapOverMulti_mismatched_length_returns_ExcelError()
         => ElementWiseMapper.MapOverMulti(
@@ -292,11 +292,11 @@ public class ElementWiseMapperGapTests
             .Should().Be(ExcelError.Value);
     }
 
-    [Fact] public void MapOverMulti_three_arg_empty_input_returns_ExcelEmpty()
+    [Fact] public void MapOverMulti_three_arg_empty_input_returns_real_ExcelDna_ExcelEmpty()
     {
         ElementWiseMapper.MapOverMulti<string, string, string, string>(
             new object[0], "a", "b", (x, y, z) => x + y + z)
-            .Should().BeSameAs(ExcelEmpty.Value);
+            .Should().BeSameAs(ExcelDna.Integration.ExcelEmpty.Value);
     }
 
     [Fact] public void MapOverMulti_three_arg_2D_inputs_reshape_back_to_2D()

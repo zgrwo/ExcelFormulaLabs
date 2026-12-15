@@ -2,7 +2,7 @@
 
 > 本文档是**一份可直接投喂给任意 AI 审查代理的 Prompt 模板**，用于对本项目的任何变更（PR / 提交 / 发版前全量）做一次"先想后写、实证优先、杜绝假阳性"的深度审查。
 > 配套治理规则见 [documentation.md](documentation.md)；审查产出报告按 `logs/reports/`（复审）、`logs/release/`（发布审计）、`logs/probes/`（探针/证据）归档，**不入库**。
-> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新，2026-12-15 对照 v2.5.2 复核（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率阈值 92/86/86 / verify-manual **538** 项检查·真 C# 对照 **223/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
+> **事实基准**：文中门禁编号、步骤数、阈值于 2026-09-24 对照 v2.3.1 逐条实测校准，2026-10-10 对照 v2.5.1 复测更新，2026-12-15 对照 v2.5.4 复核（verify-docs 20 个编号项（运行时断言 **28** 条基线 = 27 PASS + 1 SKIP）/ pre-commit 6 项 / verify-all 6 步 / CI 9 job / 覆盖率阈值 92/86/86 / verify-manual **538** 项检查·真 C# 对照 **224/240**）。版本前进后，引用任何编号前先重数（见 6.5）。
 
 ---
 
@@ -83,7 +83,7 @@ Foundation (共享工具)                    ← InputNormalizer / ElementWiseMa
 
 ```
 ① verify-docs（scripts/verify-docs.ps1，文档一致性 20 个编号项；运行时 28 条断言 = 27 PASS + 1 SKIP 基线）
-   + verify-udfgen.ps1（UDF 生成物 ↔ udf-metadata、api-reference 表体 ↔ 元数据、UDF 签名 ↔ 最近 v-tag 不回退：删除/参数或返回变化即 FAIL、新增允许；ADR-0011）
+  + verify-udfgen.ps1（UDF 生成物 ↔ udf-metadata、api-reference 表体 ↔ 元数据、UDF 签名 ↔ 最近 v-tag 不回退、元数据完整签名（参数名/类型/默认值/形参名/返回）↔ 最近 v-tag 不回退：删除/参数或返回变化即 FAIL、新增允许；ADR-0011）
 ② dotnet build（双 TFM）+ verify-pack.ps1（4 个模块/TFM 组合的 publish 产物完整性校验；verify-all 第 ② 步执行）
 ③ dotnet test（全 TFM：net8.0 / net8.0-windows / net48，xUnit + FluentAssertions）
 ④ CrossVal：verify-manual.py 一站式——定位 CrossValRunner.exe（bin/Debug|Release/net8.0-windows），
@@ -166,7 +166,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | 流程 | 触发 | 审查要点 |
 | :--- | :--- | :--- |
 | [ci.yml](../../.github/workflows/ci.yml) | push main / PR / dispatch | 9 jobs：`classify`（paths-filter，docs-only 跳过重 job；`code` 过滤清单以 ci.yml 为准）、`redline-check`（pre-commit 6 项 + test-quality + verify-udfgen + Conventional Commits + 治理脚本自测 + PR 的受影响测试映射[信息性]）、`dependency-audit`（locked mode + 漏洞审计）、`test`（Debug、all TFMs；含 Security 子集 trx 计数门禁）、`test-net48`、`cross-val`（CrossVal_* 单测 + verify-manual）、`release-build`、`verify-docs`、`coverage`（92/86/86）。核对：**失败是否真由变更引起**；依赖关系（needs）是否合理；PR 专属 job（提交规范）是否跳过 dependabot |
-| [release.yml](../../.github/workflows/release.yml) | `v*.*.*` tag 或 `workflow_dispatch`（release-please 以 `--ref <tag>` dispatch） | tag==props 版本一致性、8 个 .xll 产物收集（H1 断言、`fail_on_unmatched_files`）、产物版本元数据、SHA256SUMS、GitHub Packages push（`--no-symbols`、`--skip-duplicate`）、SLSA provenance（`actions/attest@v4`）、可选 NuGet.org push（需 `NUGET_API_KEY`） |
+| [release.yml](../../.github/workflows/release.yml) | `v*.*.*` tag 或 `workflow_dispatch`（release-please 以 `--ref <tag>` dispatch） | tag==props 版本一致性、verify-pack、8 个 .xll 产物收集（H1 断言、`fail_on_unmatched_files`）、产物版本元数据、SHA256SUMS、GitHub Packages push（`--no-symbols`、`--skip-duplicate`）、SLSA provenance（`actions/attest@v4`）、可选 NuGet.org push（需 `NUGET_API_KEY`）；`quality-gates` job 强制执行 pre-commit / test-quality / verify-udfgen / 治理自测 / 依赖审计 / 覆盖率 / Security 子集 |
 | [excel-e2e.yml](../../.github/workflows/excel-e2e.yml) | `workflow_dispatch`（仅 main/v* tag；self-hosted Windows+Excel runner） | 真机 Excel `test-xll.ps1` + `test-load-unload.py`；不响应 PR/fork，需 `[self-hosted, windows, excel]`；见 ADR-0012 |
 | [release-please.yml](../../.github/workflows/release-please.yml) | push main / dispatch | 由 Conventional Commits 维护 Release PR（bump `version.txt` + `Directory.Build.props` `<Version>` + `CHANGELOG.md` + 3 份文档版本头）；tag 后显式 dispatch release.yml（GITHUB_TOKEN 创建的 tag 不触发 push）。核对版本链、Release PR 是否只含预期文件、提交规范 |
 | [docs.yml](../../.github/workflows/docs.yml) | `docs/**` / `mkdocs.yml` / 本 workflow 的 PR 与 push main、dispatch | PR 跑 `mkdocs build --strict`（只构建校验），push main 构建并部署 Pages；文档/治理页变更核对 nav、断链、锚点与严格模式告警 |
@@ -309,7 +309,7 @@ codegraph node -f <文件> --symbols-only   # 文件模式：符号表 + depende
 | :--- | :--- |
 | 把历史已修复项当未修复复报 | 引用旧报告"未修复清单"前，先对当前 HEAD 重验源码/CHANGELOG（实例：Cholesky EnsureSymmetric（N04）、TEMP 绝对零（N08b）、DOE F/p CapNaN 均已于 2026-09-05 补齐——照抄旧清单 = 追杀已修复项） |
 | 豁免名单误报 | 检查 5/6 报出的违例先对照豁免名单：hasHeaders 豁免 9 项（含 ToDoubleMatrix）、int 除法文件豁免（DateTimeCore / DoeCore）、方法级白名单 `$methodGuardExempt`（见 `pre-commit-check.ps1`） |
-| 引用过期的门禁编号/步骤数 | §3.5/§3.6 的编号与阈值于 2026-12-14 对照 v2.5.2 复测；版本前进后逐条重数（以 verify-docs / pre-commit 头注、verify-all 步骤标签、coverage.ps1 头注为准） |
+| 引用过期的门禁编号/步骤数 | §3.5/§3.6 的编号与阈值于 2026-12-15 对照 v2.5.4 复测；版本前进后逐条重数（以 verify-docs / pre-commit 头注、verify-all 步骤标签、coverage.ps1 头注为准） |
 | 把"补 CodeQL 抑制注释"当修复方案 | 本仓库实测无效（见 4.4 security.yml 行）——此类建议按无效方案退回 |
 | 引用上一轮"全绿"当语义正确背书 | §二.4 同样适用于复检：门禁全绿 ≠ 无缺陷，历史 P0/P1 全部在门禁全绿状态下合入 |
 | 在已跟踪工作区直接负向注入 | 只在 `git worktree`/副本中注入；审查结束核对 `git status` 与 blob 一致（G-5：2026-10-10 审查曾出现注入窗口，期间构建产物被污染） |

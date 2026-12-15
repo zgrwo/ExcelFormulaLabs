@@ -298,6 +298,7 @@ public static class Dispatcher
         Register("ArrayCore", "SortText", (a, _) => ArrayCore.Sort(ToObjectArray(a[0]), true, Foundation.ComparerMode.Text));
         Register("ArrayCore", "Slice", (a, _) => ArrayCore.Slice(ToObjectArray(a[0]), ToLong(a[1]), ToLong(a[2])));
         Register("ArrayCore", "Filter", (a, _) => ArrayCore.Filter(ToObjectArray(a[0]), ToClr(a[1]), ToString(a[2])));
+        Register("ArrayCore", "Shuffle", (a, _) => ArrayCore.Shuffle(ToObjectArray(a[0])));
 
         // ═══════════════════ RegexCore ═══════════════════
         Register("RegexCore", "RegexTest", (a, k) => RegexCore.RegexTest(ToString(a[0]), ToString(a[1]),

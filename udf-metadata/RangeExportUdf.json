@@ -37,7 +37,7 @@
      "pname": "c"
     }
    ],
-   "expr": "RangeExportCore.RangeToHtml(D(d),InputNormalizer.ToBool(h, true),InputNormalizer.ToString(c))",
+   "expr": "RangeExportCore.RangeToHtml(D(d),InputNormalizer.ToBool(h, true),InputNormalizer.IsOmitted(c) ? null : InputNormalizer.ToString(c))",
    "generated": true,
    "returns": "string",
    "doc": "导出为 HTML 表格。has_headers=首行是否表头（默认 TRUE）",

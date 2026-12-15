@@ -16,7 +16,7 @@ namespace ExcelFormulaLabs.DataToolkit
     public static partial class RangeExportUdf
     {
         [ExcelFunction(Name = "RANGE.TOHTML", Description = "Export range to HTML table", Category = "Range Export")] public static object UDF_RANGE_HTML([ExcelArgument(Name = "source_range", Description = "The input range or 2D array")] object d, [ExcelArgument(Name = "[has_headers]", Description = "TRUE if the first row contains column headers")] object h=null, [ExcelArgument(Name = "[css_class]", Description = "CSS class name for the HTML table element")] object c=null)
-            => OutputWrapper.WrapError(() => RangeExportCore.RangeToHtml(D(d),InputNormalizer.ToBool(h, true),InputNormalizer.ToString(c)));
+            => OutputWrapper.WrapError(() => RangeExportCore.RangeToHtml(D(d),InputNormalizer.ToBool(h, true),InputNormalizer.IsOmitted(c) ? null : InputNormalizer.ToString(c)));
 
         [ExcelFunction(Name = "RANGE.TOJSON", Description = "Export range to JSON string", Category = "Range Export")] public static object UDF_RANGE_JSON([ExcelArgument(Name = "source_range", Description = "The input range or 2D array")] object d, [ExcelArgument(Name = "[has_headers]", Description = "TRUE if the first row contains column headers")] object h=null, [ExcelArgument(Name = "[pretty_print]", Description = "TRUE for indented, human-readable output")] object p=null)
             => OutputWrapper.WrapError(() => RangeExportCore.RangeToJson(D(d),InputNormalizer.ToBool(h, true),InputNormalizer.ToBool(p)));

@@ -428,16 +428,46 @@ if (-not $structEntries) {
     if ($missingEntries.Count -eq 0) { Check "project-structure.md tree entries ($($structEntries.Count) entries)" "OK" }
     else { Check "project-structure.md tree entries" "missing: $($missingEntries -join ', ')" }
 
-    # 检查 14 反向（R1-13）：docs/plans/ 下实际文件必须被目录树声明——
-    # 2026-09-23-excellence-roadmap.md 曾漏登记而无门禁发现（仅 src/ 有检查 18 反向）。
-    $plansDir = Join-Path $RepoRoot "docs/plans"
-    if (Test-Path $plansDir) {
-        $declaredPlans = @($structEntries | Where-Object { -not $_.IsDir -and $_.Path -like 'docs/plans/*' } | ForEach-Object { $_.Path })
-        $actualPlans = @(Get-ChildItem -Path $plansDir -File -Filter '*.md' | ForEach-Object { "docs/plans/$($_.Name)" })
-        $undeclaredPlans = @($actualPlans | Where-Object { $_ -notin $declaredPlans })
-        if ($undeclaredPlans.Count -eq 0) { Check "docs/plans declared in tree ($($actualPlans.Count))" "OK" }
-        else { Check "docs/plans declared in tree" "undeclared: $($undeclaredPlans -join ', ')" }
+    # 检查 14 反向（R1-13 / review-2026-12-15 R5）：docs/plans、docs/adr、scripts、
+    # tests/scripts 下实际文件必须被目录树声明。此前只扫描 docs/plans，导致 ADR 0011、
+    # verify-udfgen.ps1、test_coverage.ps1 漏登记而无门禁发现。
+    $reverseChecks = @(
+        @{ Dir = "docs/plans"; Filter = "*.md"; Label = "docs/plans" },
+        @{ Dir = "docs/adr"; Filter = "*.md"; Label = "docs/adr" },
+        @{ Dir = "scripts"; Filter = "*"; Label = "scripts" },
+        @{ Dir = "tests/scripts"; Filter = "*"; Label = "tests/scripts" }
+    )
+    $undeclaredStructure = @()
+    $actualStructureCount = 0
+    foreach ($rc in $reverseChecks) {
+        $dir = Join-Path $RepoRoot $rc.Dir
+        if (-not (Test-Path $dir)) { continue }
+        $actual = @(Get-ChildItem -Path $dir -File -Recurse -Filter $rc.Filter |
+            Where-Object { $_.FullName -notmatch "[/\\](__pycache__|obj|bin)[/\\]" -and $_.Extension -ne ".pyc" } |
+            ForEach-Object {
+                ($_.FullName.Substring($RepoRoot.Length) -replace '\\', '/').TrimStart('/')
+            })
+        $actualStructureCount += $actual.Count
+        $undeclared = @($actual | Where-Object { $_ -notin @($structEntries | Where-Object { -not $_.IsDir } | ForEach-Object { $_.Path }) })
+        $undeclaredStructure += $undeclared
     }
+    # 测试文件计数也是结构声明的一部分：树注释中的 17/24/29 必须与 tests/*/*.cs 实测一致。
+    $testCountClaims = @(
+        @{ Dir = "tests/Foundation.Tests"; Label = "Foundation.Tests"; Pattern = 'Foundation\.Tests/[^\r\n]*?（含 csproj 与 (\d+) 个测试文件）' },
+        @{ Dir = "tests/Analytics.Tests"; Label = "Analytics.Tests"; Pattern = 'Analytics\.Tests/[^\r\n]*?（含 csproj 与 (\d+) 个 \.cs 文件）' },
+        @{ Dir = "tests/DataToolkit.Tests"; Label = "DataToolkit.Tests"; Pattern = 'DataToolkit\.Tests/[^\r\n]*?（含 csproj 与 (\d+) 个测试文件）' }
+    )
+    foreach ($tc in $testCountClaims) {
+        $actual = @(Get-ChildItem -Path (Join-Path $RepoRoot $tc.Dir) -Filter '*.cs' -File -ErrorAction SilentlyContinue).Count
+        $m = [regex]::Match($structText, $tc.Pattern)
+        if (-not $m.Success) {
+            $undeclaredStructure += "$($tc.Label) file count claim missing from tree"
+        } elseif ([int]$m.Groups[1].Value -ne $actual) {
+            $undeclaredStructure += "$($tc.Label) tree says $($m.Groups[1].Value) test files, actual $actual"
+        }
+    }
+    if ($undeclaredStructure.Count -eq 0) { Check "docs/adr + plans + scripts + test counts declared in tree ($actualStructureCount files)" "OK" }
+    else { Check "docs/adr + plans + scripts + test counts declared in tree" "undeclared/mismatch: $($undeclaredStructure -join ', ')" }
 }
 
 # ---------- 15. AGENTS.md 与 project-structure.md 顶层目录一致 ----------

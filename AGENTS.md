@@ -88,9 +88,10 @@ src/<Module>/<X>Udf.cs     ← 手写部分：using、partial 类、参数预处
 - **新增/修改 UDF**：改 `udf-metadata/*.json` → 运行 `python tools/udfgen.py generate` → 只跑 Core/测试。
   `udfgen.py extract` 是**引导工具**，元数据建立后勿再运行（会把已迁移的声明抽成空）。
 - **改实现逻辑**：改 Core 层，或在元数据 `expr` 中调整调用表达式。
-- **门禁**：`scripts/verify-udfgen.ps1` 一次跑四项——`udfgen.py verify`（生成物 ↔ 元数据）、
+- **门禁**：`scripts/verify-udfgen.ps1` 一次跑五项——`udfgen.py verify`（生成物 ↔ 元数据，含手写 UDF 参数类型/默认值）、
   `udfgen.py verify-api`（api-reference 表体 ↔ 元数据）、UDF 签名与最近 v-tag 不回退
-  （删除/参数或返回变化即 FAIL；新增允许；无 git tag 的导出包显式 SKIP），任一 FAIL 即阻断。
+  （api-reference 名称/参数/返回）、元数据完整签名（参数名/类型/默认值/形参名/返回）
+  与最近 v-tag 不回退（删除/参数或返回变化即 FAIL；新增允许；无 git tag 的导出包显式 SKIP），任一 FAIL 即阻断。
 - **语句体 UDF**（12 个 `*_ASYNC`）保留手写，但其函数名/描述/参数仍须与元数据一致（同上门禁覆盖）。
 - **api-reference.md 的表体也是生成物**：`## X.* -- 中文名` 章节内的表格由元数据渲染，
   块首尾带 `<!-- BEGIN:generated X -->` / `<!-- END:generated -->` 标记。

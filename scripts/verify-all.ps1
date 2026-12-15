@@ -66,6 +66,7 @@ Step "1/6 verify-docs + verify-udfgen" {
 # Step 2: Build
 Step "2/6 Build ($Configuration)" -Retries 2 -Block {
     dotnet build "$root\ExcelFormulaLabs.sln" -c $Configuration --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build FAILED" }
     # R7-4 (review-2026-09-13)：构建后校验 4 个模块/TFM 的 publish 产物。verify-pack 原先
     # 只在 csproj 的 Release 目标中运行，Debug 下中断构建留下的跨 TFM 过期 XLL / base 尺寸
     # 坏产物无人拦截。此处对当前 $Configuration 全覆盖（含 Debug）。

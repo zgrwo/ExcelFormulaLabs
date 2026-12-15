@@ -472,10 +472,19 @@ namespace ExcelFormulaLabs.Analytics
             var fitted = matX * beta;
             var residuals = vecY - fitted;
             double sse = residuals.DotProduct(residuals);
-            // TSS 用单遍中心化形式（同 FitOLSCore，防灾难性抵消）
-            double yMean = IncrementalMean(vecY);
-            double tss = 0;
-            for (int i = 0; i < n; i++) { double d = vecY[i] - yMean; tss += d * d; }
+            // TSS 定义随模型形式切换（同 FitOLSCore/FitWLS）：含截距中心化，无截距非中心化。
+            double tss;
+            if (addIntercept)
+            {
+                double yMean = IncrementalMean(vecY);
+                tss = 0;
+                for (int i = 0; i < n; i++) { double d = vecY[i] - yMean; tss += d * d; }
+            }
+            else
+            {
+                tss = 0;
+                for (int i = 0; i < n; i++) tss += vecY[i] * vecY[i];
+            }
             // same numerical-stability guard as FitOLSCore (Inf−Inf=NaN silent leak).
             if (double.IsNaN(sse) || double.IsInfinity(sse))
                 throw new ArgumentException(
@@ -486,8 +495,9 @@ namespace ExcelFormulaLabs.Analytics
                     "Cannot fit Ridge: total sum of squares is numerically unstable " +
                     "(response values too large for double precision).");
             if (tss == 0)  // 判据须精确零：Math.Abs(tss) < 1e-15 绝对阈值会把 1e-9 量纲 y 的 tss=2e-18 误判为常量响应抛错。TSS 是平方和（非负），真常量时精确为 0
-                throw new ArgumentException(
-                    "Cannot fit Ridge: total sum of squares is zero (constant response variable y).");
+                throw new ArgumentException(addIntercept
+                    ? "Cannot fit Ridge: total sum of squares is zero (constant response variable y)."
+                    : "Cannot fit Ridge: uncentered total sum of squares is zero (response variable y is identically zero).");
 
             // r² 在归一化尺度计算；随后回缩 sse/系数/残差到原始 y 量纲。
             double r2 = 1.0 - sse / tss;

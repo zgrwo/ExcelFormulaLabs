@@ -521,6 +521,35 @@ def src_pnames(params_raw: str) -> list:
     return out
 
 
+def src_pspecs(params_raw: str) -> list:
+    """源码形参的类型 / 默认值 / 名字三元组（与 parse_args 同口径）。"""
+    out = []
+    for p in split_top(params_raw):
+        decl = one_line(p)
+        if not decl:
+            continue
+        m = ARG_ATTR.match(decl)
+        if m:
+            decl = one_line(m.group("decl"))
+        default = None
+        if "=" in decl:
+            decl, default = decl.split("=", 1)
+            default = default.strip()
+        parts = decl.strip().rsplit(" ", 1)
+        if len(parts) != 2:
+            continue
+        out.append({"type": parts[0].strip(), "default": default, "pname": parts[1].strip()})
+    return out
+
+
+def _norm_default(value):
+    """JSON null 表示必选参数；字符串 `"null"` / `"null!"` 表示可选默认。"""
+    if value is None:
+        return None
+    s = str(value).strip()
+    return s if s else None
+
+
 def check_hand_written(meta: dict, src: str, bad: list) -> None:
     """手写 UDF（generated=false）↔ 元数据的**属性级**比对，差异逐条追加到 bad。"""
     srcname = meta["sourceFile"]
@@ -569,6 +598,12 @@ def check_hand_written(meta: dict, src: str, bad: list) -> None:
             if got_p != want_p:
                 bad.append(f'{srcname}: {name} 字段 形参名序列 不一致：'
                            f'元数据 ({", ".join(want_p)}) / 源码 ({", ".join(got_p)})')
+            # 参数类型与默认值同样是公开签名的一部分（省略参数语义/绑定类型）。
+            want_td = [(a.get("type"), _norm_default(a.get("default"))) for a in f["args"]]
+            got_td = [(a["type"], _norm_default(a["default"])) for a in src_pspecs(params_raw)]
+            if got_td != want_td:
+                bad.append(f'{srcname}: {name} 字段 参数类型/默认值不一致：'
+                           f'元数据 ({want_td}) / 源码 ({got_td})')
 
 
 def cmd_verify(args):

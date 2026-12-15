@@ -363,9 +363,27 @@ namespace ExcelFormulaLabs.Analytics
         {
             double ma = Mean(a), mb = Mean(b);
             if (double.IsNaN(ma) || double.IsNaN(mb)) return double.NaN;
-            double ss = 0;
-            for (int i = 0; i < a.Length; i++) ss += (a[i] - ma) * (b[i] - mb);
-            return double.IsInfinity(ss) ? double.NaN : ss;
+            // 与 CenteredSS 同族的 D-2 下溢口径：先按最大中心化偏差缩放，累计后再回缩；
+            // 若归一化交叉和为非零而回缩结果下溢为 0，则真值不可表示 → NaN，不能谎报“无协变”。
+            double max = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                double da = a[i] - ma, db = b[i] - mb;
+                if (double.IsNaN(da) || double.IsInfinity(da) ||
+                    double.IsNaN(db) || double.IsInfinity(db)) return double.NaN;
+                double ada = Math.Abs(da), adb = Math.Abs(db);
+                if (ada > max) max = ada;
+                if (adb > max) max = adb;
+            }
+            if (max == 0) return 0;
+            double sum = 0;
+            for (int i = 0; i < a.Length; i++)
+                sum += ((a[i] - ma) / max) * ((b[i] - mb) / max);
+            if (double.IsInfinity(sum)) return double.NaN;
+            double ss = sum * max * max;
+            if (double.IsInfinity(ss)) return double.NaN;
+            if (sum != 0 && ss == 0) return double.NaN;
+            return ss;
         }
 
         /// <summary>

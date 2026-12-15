@@ -5,7 +5,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/zgrwo/ExcelFormulaLabs)](https://github.com/zgrwo/ExcelFormulaLabs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**在 Excel 里直接用 `=SOLVE.INVERSE()`、`=DOE.PLAN()`、`=LINALG.SVD_S()`、`=STATS.MEAN()` 等 240 个函数。** 基于 C# 高性能实现；数值结果与 Python `scipy`/`numpy` 独立实现交叉验证（**240 个同步 UDF 中 223 个**与 C# 实现逐项对照，其余为 Python 侧参考实现自测，口径见[质量保证](#质量保证)）。net48 版本自带 IntelliSense 参数提示（net8.0 版本因 Excel-DNA 已知问题不提供，见[已知限制](#已知限制)），VBA 中可通过 `Application.Run` 直接调用。完整函数清单见 [API 参考](docs/specification/api-reference.md)（数字唯一信源，测试状态见上方 CI 徽章）。
+**在 Excel 里直接用 `=SOLVE.INVERSE()`、`=DOE.PLAN()`、`=LINALG.SVD_S()`、`=STATS.MEAN()` 等 240 个函数。** 基于 C# 高性能实现；数值结果与 Python `scipy`/`numpy` 独立实现交叉验证（**240 个同步 UDF 中 224 个**与 C# 实现逐项对照，其余为 Python 侧参考实现自测，口径见[质量保证](#质量保证)）。net48 版本自带 IntelliSense 参数提示（net8.0 版本因 Excel-DNA 已知问题不提供，见[已知限制](#已知限制)），VBA 中可通过 `Application.Run` 直接调用。完整函数清单见 [API 参考](docs/specification/api-reference.md)（数字唯一信源，测试状态见上方 CI 徽章）。
 
 ### 它补的是 Excel 内置函数做不到的事
 
@@ -193,7 +193,7 @@ FileSystemCore.Initialize(new SandboxConfig(@"C:\Users\Public\Documents"));
 
 - **双 .NET 版本全量测试**，覆盖正常路径和退化输入（零值/空值/单元素/全等值）
 - **Python 交叉验证**：Stats/Regression 与 numpy/scipy 逐项对照，精度 1e-10；DataToolkit 集成管道测试覆盖跨模块组合
-- **手册验证**：228/240 个 UDF 有硬编码期望值的手册示例，由 Python 独立复算逐项对照（防自校验）；`verify-manual.py` 按双通道分报：manual-only 235 / cross-validated 303（合计 538 项检查），其中真正与 C# 实现对照的 UDF 为 223/240（92.9%）（其余为 *_ASYNC（Excel 异步）与随机类等无法独立复算的变体，由 UDF 层 property 测试或人工 E2E 覆盖）。以上计数由 `verify-manual.py` 对 README 硬对账，漂移即 FAIL
+- **手册验证**：228/240 个 UDF 有硬编码期望值的手册示例，由 Python 独立复算逐项对照（防自校验）；`verify-manual.py` 按双通道分报：manual-only 234 / cross-validated 304（合计 538 项检查），其中真正与 C# 实现对照的 UDF 为 224/240（93.3%）（其余为 *_ASYNC（Excel 异步）与随机类等无法独立复算的变体，由 UDF 层 property 测试或人工 E2E 覆盖）。以上计数由 `verify-manual.py` 对 README 硬对账，漂移即 FAIL
 
 ---
 
