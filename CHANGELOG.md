@@ -6,6 +6,14 @@
 
 > 版本一致性：每个 `v*` git tag 必须在本文档有对应条目（`verify-docs.ps1` 强制检查，见规则 [documentation.md](docs/governance/documentation.md)）。
 
+## [2.5.5](https://github.com/zgrwo/ExcelFormulaLabs/compare/v2.5.4...v2.5.5) (2026-12-15)
+
+
+### 修复
+
+* **quality:** 消除本轮新增代码的 CodeQL 告警 ([2227f6c](https://github.com/zgrwo/ExcelFormulaLabs/commit/2227f6c47149d43dbed485311b338bc4573e9e52))
+* 完成发行前全量审查修复与门禁加固 ([93b1865](https://github.com/zgrwo/ExcelFormulaLabs/commit/93b18656a108de485595ee5528dc6047934c5e76))
+
 ## [2.5.4](https://github.com/zgrwo/ExcelFormulaLabs/compare/v2.5.3...v2.5.4) (2026-12-15)
 
 
