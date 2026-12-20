@@ -26,9 +26,9 @@
       },
       "FluentAssertions": {
         "type": "Direct",
-        "requested": "[8.10.0, )",
-        "resolved": "8.10.0",
-        "contentHash": "yGvv+xp0gHFgGwhQcGoDdKIrhLhPi3zYYWWLLHPMctr+G6PWD7QH8L4wqoa5WRZquPbfSV/cP1MraI7ppAHrWw==",
+        "requested": "[8.12.1, )",
+        "resolved": "8.12.1",
+        "contentHash": "HkFgtJE4s/KGeHw957mkNIaszZMkChUvHRDlLkFPUS6o1OZgVibJXuqQTvWMD/e2f3gX02CYSXZFFIBBNYiuDQ==",
         "dependencies": {
           "System.Threading.Tasks.Extensions": "4.5.4"
         }
@@ -242,7 +242,7 @@
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
           "ExcelDna.IntelliSense": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.5, )",
           "MathNet.Numerics": "[5.0.0, )"
         }
       },
@@ -275,9 +275,9 @@
       },
       "FluentAssertions": {
         "type": "Direct",
-        "requested": "[8.10.0, )",
-        "resolved": "8.10.0",
-        "contentHash": "yGvv+xp0gHFgGwhQcGoDdKIrhLhPi3zYYWWLLHPMctr+G6PWD7QH8L4wqoa5WRZquPbfSV/cP1MraI7ppAHrWw=="
+        "requested": "[8.12.1, )",
+        "resolved": "8.12.1",
+        "contentHash": "HkFgtJE4s/KGeHw957mkNIaszZMkChUvHRDlLkFPUS6o1OZgVibJXuqQTvWMD/e2f3gX02CYSXZFFIBBNYiuDQ=="
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
@@ -425,7 +425,7 @@
         "type": "Project",
         "dependencies": {
           "ExcelDna.Integration": "[1.9.0, )",
-          "ExcelFormulaLabs.Foundation": "[2.5.2, )",
+          "ExcelFormulaLabs.Foundation": "[2.5.5, )",
           "MathNet.Numerics": "[5.0.0, )"
         }
       },
